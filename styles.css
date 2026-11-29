@@ -2643,6 +2643,16 @@ a.desk-issuer-mail { color: #7a2424; font-weight: 650; font-size: 14px; text-dec
   flex-direction: column;
   gap: 8px;
 }
+.og-money-card.is-locked {
+  opacity: 0.72;
+}
+.og-money-lock {
+  grid-column: 1 / -1;
+  border-radius: 16px;
+  border: 1px solid rgba(200, 176, 122, 0.28);
+  background: linear-gradient(165deg, rgba(42, 38, 28, 0.92) 0%, rgba(18, 18, 18, 0.96) 100%);
+  padding: 14px;
+}
 .og-money-title {
   margin: 0;
   font-weight: 700;
