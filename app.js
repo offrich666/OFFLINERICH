@@ -109,7 +109,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261129b';
+const DESK_BUILD = '20261129c';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -2852,17 +2852,47 @@ function syncCardStatuses() {
       }
       continue;
     }
-    if (card.status !== 'active' || !card.ready || Number(card.activatesAt || 0) !== 0) {
+    const activatesAt = Number(card.activatesAt || 0);
+    // Pending network activation (Visa / Mastercard closed until Monday 08:00).
+    if (activatesAt > Date.now() || (card.networkPending && richguyNetworkActivationHoldActive())) {
+      const openAt = activatesAt > Date.now() ? activatesAt : offlinerichIssuingOpenFromMs();
+      if (
+        card.status !== 'activating'
+        || card.ready
+        || Number(card.activatesAt || 0) !== openAt
+        || !card.networkPending
+      ) {
+        card.status = 'activating';
+        card.ready = false;
+        card.frozen = false;
+        card.deactivated = false;
+        card.networkPending = true;
+        card.activatesAt = openAt;
+        card.label = `Pending activation · ${brandLabel(card.brand)} · ${kindLabel(card.kind)}`;
+        changed = true;
+      }
+      continue;
+    }
+    if (activatesAt > 0 || card.networkPending || card.status === 'activating') {
+      card.status = 'active';
+      card.ready = true;
+      card.deactivated = false;
+      card.frozen = false;
+      card.networkPending = false;
+      card.activatesAt = 0;
+      const brand = brandLabel(card.brand);
+      const kind = kindLabel(card.kind);
+      card.label = card.endless ? 'Active · ····1955' : `Active · ${brand} · ${kind}`;
+      changed = true;
+      continue;
+    }
+    if (card.status !== 'active' || !card.ready) {
       card.status = 'active';
       card.ready = true;
       card.deactivated = false;
       card.frozen = false;
       card.activatesAt = 0;
-      if (card.label && String(card.label).toLowerCase().includes('activating')) {
-        const brand = brandLabel(card.brand);
-        const kind = kindLabel(card.kind);
-        card.label = card.endless ? 'Active · ····1955' : `Active · ${brand} · ${kind}`;
-      }
+      card.networkPending = false;
       changed = true;
     }
   }
@@ -2873,6 +2903,8 @@ function cardStatusKey(card) {
   if (!card) return 'inactive';
   if (card.deactivated || card.status === 'deactivated') return 'deactivated';
   if (card.frozen || card.status === 'frozen') return 'frozen';
+  if (Number(card.activatesAt || 0) > Date.now()) return 'activating';
+  if (card.status === 'activating' || card.networkPending) return 'activating';
   return 'active';
 }
 
@@ -2904,6 +2936,9 @@ function cardStatusPill(card) {
     return '<span class="pill bad">Frozen</span>';
   }
   if (key === 'activating') {
+    if (card?.networkPending || (isRichguyDesk() && richguyNetworkActivationHoldActive())) {
+      return '<span class="pill warn">Pending activation · Visa / Mastercard offline</span>';
+    }
     const left = activationRemainingLabel(card);
     return `<span class="pill warn">Activating${left ? ` · ${esc(left)}` : ''}</span>`;
   }
@@ -3166,12 +3201,20 @@ function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
   );
 }
 
-/** richguy only: preview of what offlinerich sees after % finishes (Monday opening). */
-function richguyIssuingOpeningPreviewActive() {
-  return isRichguyDesk();
+/**
+ * richguy: can issue cards now, but network activation waits until Monday 08:00
+ * (Visa / Mastercard daytime rails closed / not responding).
+ */
+function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
+  return isRichguyDesk() && nowMs < offlinerichIssuingOpenFromMs();
 }
 
-/** Shared “Issuing is opening · Monday 08:00” panel (offlinerich live + richguy preview). */
+/** @deprecated name kept for older call sites — richguy no longer uses full-screen Monday preview. */
+function richguyIssuingOpeningPreviewActive() {
+  return false;
+}
+
+/** Shared “Issuing is opening · Monday 08:00” panel (offlinerich after %). */
 function issuerOpeningPanelHtml() {
   return `<section class="og-setup-panel og-setup-opening-panel" id="issuer-platform-opening" role="status" aria-labelledby="issuer-platform-opening-title">
       <p class="og-setup-kicker">Issuing platform</p>
@@ -3186,6 +3229,25 @@ function issuerOpeningPanelHtml() {
       </p>
       <p class="og-setup-note">
         Your desk wallet remains available. Card issuing unlocks at the Monday morning network start.
+      </p>
+    </section>`;
+}
+
+/** richguy banner while Visa / Mastercard servers are closed until Monday 08:00. */
+function richguyNetworkActivationBannerHtml() {
+  if (!richguyNetworkActivationHoldActive()) return '';
+  return `<section class="og-setup-panel og-setup-opening-panel" id="richguy-network-activation" role="status" aria-labelledby="richguy-network-activation-title">
+      <p class="og-setup-kicker">Network activation</p>
+      <h2 id="richguy-network-activation-title">Issue now · activate Monday 08:00</h2>
+      <p class="og-setup-lede">
+        You can issue new cards on this desk now. Visa and Mastercard authorization servers are currently closed and not responding,
+        so each new card stays <strong>pending activation</strong> until the networks reopen.
+      </p>
+      <p class="og-setup-callout og-setup-heavy">
+        Card create is available. Live activation and spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
+      </p>
+      <p class="og-setup-note">
+        Issued cards appear on the desk immediately. Funding and spend stay locked until network activation completes.
       </p>
     </section>`;
 }
@@ -3393,7 +3455,15 @@ function startUnfreezeProcessWatch() {
         issuerPlatformSetupActive()
         || issuerProductionCapacityRampActive()
         || offlinerichSetupProgressWatchActive()
+        || richguyNetworkActivationHoldActive()
       ) {
+        if (richguyNetworkActivationHoldActive() || isRichguyDesk()) {
+          try {
+            syncCardStatuses();
+          } catch {
+            /* ignore */
+          }
+        }
         render();
         return;
       }
@@ -4621,6 +4691,14 @@ function richguyApiStatusStripHtml() {
     </div>
   </div>`;
   }
+  if (richguyNetworkActivationHoldActive()) {
+    return `<div class="og-status-strip og-status-live" role="status">
+    <div class="og-status-row">
+      <span class="desk-api-live-dot" aria-hidden="true"></span>
+      <span>Issue open · activation pending · Visa / Mastercard offline until <strong>Monday 08:00</strong></span>
+    </div>
+  </div>`;
+  }
   if (issuerProductionCapacityRampActive()) {
     const untilMs = issuerProductionCapacityUntilMs();
     const fromMs = issuerProductionCapacityFromMs();
@@ -4829,14 +4907,17 @@ function richguyOffgridHomeHtml() {
       ${richguyApiStatusStripHtml()}
       ${issuerPlatformSetupPanelHtml()}
       ${issuerProductionCapacityPanelHtml()}
+      ${richguyNetworkActivationBannerHtml()}
       ${richguyPlasticCardHtml()}
       <h1 class="og-hero-title">Professional issuing</h1>
       <p class="og-hero-sub">${
         setup
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
-          : issuerProductionCapacityRampActive()
-            ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
-            : `Issue new G Cards · fund the desk · desk→card · card→card. ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} live.`
+          : richguyNetworkActivationHoldActive()
+            ? `Issue new cards now · activation waits until Monday 08:00 (Visa / Mastercard offline) · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
+            : issuerProductionCapacityRampActive()
+              ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
+              : `Issue new G Cards · fund the desk · desk→card · card→card. ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} live.`
       }</p>
       <button class="og-cta" type="button" data-action="rich-choose-card">${
         setup ? 'View issue workspace' : 'Issue new card'
@@ -4876,10 +4957,11 @@ function richguyIssuedCardsListHtml() {
         const on = c.id === state.deskDetailCardId || c.id === state.deskSelectedCardId ? 'on' : '';
         const who = String(c.holder || '').trim() || `${brandLabel(c.brand)} ${kindLabel(c.kind)}`;
         const where = c.countryName || countryName(c.country);
+        const pending = cardStatusKey(c) === 'activating';
         return `<button type="button" class="og-card-row ${on}" data-action="rich-open-card" data-id="${esc(c.id)}">
           <span class="og-card-row-main">
             <strong>${esc(who)}</strong>
-            <small>${esc(brandLabel(c.brand))} ····${esc(last4)}${where ? ` · ${esc(where)}` : ''} · ${esc(cardMoney(c))}</small>
+            <small>${esc(brandLabel(c.brand))} ····${esc(last4)}${where ? ` · ${esc(where)}` : ''} · ${esc(cardMoney(c))}${pending ? ' · pending activation' : ''}</small>
           </span>
           <span class="og-chev" aria-hidden="true">›</span>
         </button>`;
@@ -4908,6 +4990,12 @@ function richguyCardDetailHtml(card) {
       </div>
       ${richguyPlasticCardHtml()}
       <div class="og-detail-panel">
+        <div class="og-detail-row"><span>Status</span><strong>${cardStatusPill(card)}</strong></div>
+        ${
+          cardStatusKey(card) === 'activating'
+            ? `<p class="og-hero-sub">Visa and Mastercard servers are closed and not responding. This card is issued but stays pending activation until <strong>Monday 08:00</strong>.</p>`
+            : ''
+        }
         <div class="og-detail-row"><span>Network</span><strong>${esc(brandLabel(brand))} · ${esc(kindLabel(card.kind))}</strong></div>
         <div class="og-detail-row"><span>Name</span><strong>${esc(card.firstName || '—')}</strong></div>
         <div class="og-detail-row"><span>Surname</span><strong>${esc(card.lastName || '—')}</strong></div>
@@ -4956,12 +5044,15 @@ function richguyOffgridCardsHtml() {
       ${richguyApiStatusStripHtml()}
       ${issuerPlatformSetupPanelHtml()}
       ${issuerProductionCapacityPanelHtml()}
+      ${richguyNetworkActivationBannerHtml()}
       <p class="og-hero-sub og-issue-lede">${
         setup
           ? `Professional issue workspace is ready to review. Live card creation unlocks at ${esc(issuerProgramOpenLabel())}, after the issuing servers finish setup.`
-          : issuerProductionCapacityRampActive()
-            ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
-            : 'No seed cards — issue fresh Visa, Mastercard, or Amex. Then fund from the desk or send card→card.'
+          : richguyNetworkActivationHoldActive()
+            ? 'Issue cards now. Visa and Mastercard servers are closed and not responding — new cards stay pending activation until Monday 08:00.'
+            : issuerProductionCapacityRampActive()
+              ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
+              : 'No seed cards — issue fresh Visa, Mastercard, or Amex. Then fund from the desk or send card→card.'
       }</p>
       ${richguyIssuedCardsListHtml()}
       ${
@@ -5068,22 +5159,9 @@ function richguyOffgridDeskHtml() {
     state.deskDetailCardId = '';
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
   }
-  // richguy preview: same Monday opening screen offlinerich will see after %.
-  if (richguyIssuingOpeningPreviewActive()) {
-    state.richNav = 'home';
-    state.deskDetailCardId = '';
-    const bal = money(OFFLINERICH_HOLD_BALANCE_CENTS);
-    const page = `
-    <section class="og-home og-home-pro og-home-hold">
-      <div class="og-wallet">
-        <div>
-          <p class="og-wallet-label">Desk wallet</p>
-          <p class="og-wallet-bal">${esc(bal)}</p>
-        </div>
-      </div>
-      ${issuerOpeningPanelHtml()}
-    </section>`;
-    return richguyOffgridShellHtml(page);
+  if (richguyNetworkActivationHoldActive()) {
+    // Keep ticking so pending cards flip active at Monday 08:00.
+    startUnfreezeProcessWatch();
   }
   const nav = richguyNavKey();
   // Card detail always renders from Cards nav.
@@ -7170,12 +7248,12 @@ document.body.addEventListener('click', (event) => {
   }
   if (action === 'desk-issue-new') {
     if (state.deskIssuing) return;
-    if (offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive()) {
+    if (offlinerichMinimalHoldActive()) {
       state.flash = {
         kind: 'error',
         text: offlinerichMinimalHoldCounting()
           ? `Desk locked · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
-          : offlinerichIssuingOpeningActive() || richguyIssuingOpeningPreviewActive()
+          : offlinerichIssuingOpeningActive()
             ? 'Issuing is opening · live create from Monday 08:00 when Visa and Mastercard start'
             : `Issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
       };
@@ -7236,6 +7314,13 @@ document.body.addEventListener('click', (event) => {
         countryName: countryName(issueCountry) || countryName(country),
         holder: [firstName, lastName].filter(Boolean).join(' ').trim(),
       });
+      if (isRichguyDesk() && richguyNetworkActivationHoldActive()) {
+        card.status = 'activating';
+        card.ready = false;
+        card.networkPending = true;
+        card.activatesAt = offlinerichIssuingOpenFromMs();
+        card.label = `Pending activation · ${brandLabel(card.brand)} · ${kindLabel(card.kind)}`;
+      }
       if (isRichguyDesk() && RICHGUY_CLEAN_ISSUE_DESK) {
         // Clean desk: only issued cards — no seed / primary catalog.
         state.deskCards = [
@@ -7252,6 +7337,7 @@ document.body.addEventListener('click', (event) => {
           ...state.deskCards.filter((c) => c.id !== primary.id && c.id !== card.id),
         ].map((c) => normalizeDeskCard(c));
       }
+      syncCardStatuses();
       state.deskIssuing = false;
       state.deskTopupCardId = card.id;
       state.deskSelectedCardId = card.id;
@@ -7272,7 +7358,9 @@ document.body.addEventListener('click', (event) => {
       state.binLookup = null;
       state.flash = {
         kind: 'ok',
-        text: `Issued ${brandLabel(card.brand)} · ${card.countryName || country} · BIN ${card.bin || cardBinDigits(card)} (${card.issuerBank || 'issuer'}) · ····${String(card.pan).slice(-4)} — BIN check matches this country`,
+        text: richguyNetworkActivationHoldActive()
+          ? `Issued ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · pending activation — Visa / Mastercard offline until Monday 08:00`
+          : `Issued ${brandLabel(card.brand)} · ${card.countryName || country} · BIN ${card.bin || cardBinDigits(card)} (${card.issuerBank || 'issuer'}) · ····${String(card.pan).slice(-4)} — BIN check matches this country`,
       };
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -8113,10 +8201,10 @@ document.body.addEventListener('submit', (event) => {
           kind: 'ok',
           text: `Professional desk open · issuing platform setup in progress · live issue ${issuerProgramOpenLabel()}`,
         };
-      } else if (isOperator && richguyIssuingOpeningPreviewActive()) {
+      } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `Preview · issuing is opening · Monday 08:00 (same screen offlinerich gets after %)`,
+          text: `Issue open · activation pending until Monday 08:00 · Visa / Mastercard offline`,
         };
       } else if (isOperator && issuerProductionCapacityRampActive()) {
         state.flash = {
