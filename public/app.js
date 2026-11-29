@@ -109,7 +109,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261128a';
+const DESK_BUILD = '20261129a';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -219,12 +219,34 @@ const OFFLINERICH_SETUP_PROGRESS_EXTEND_ANCHOR = Object.freeze({
   second: 0,
 });
 const OFFLINERICH_SETUP_PROGRESS_EXTEND_PCT = 92.9;
-/** Final completion: tomorrow 15:00 Berlin (Sunday). */
+/** Continue from ~99.2% Sunday midday — do not jump; % finishes today 17:00. */
+const OFFLINERICH_SETUP_PROGRESS_FINAL_ANCHOR = Object.freeze({
+  year: 2026,
+  month: 11,
+  day: 29,
+  hour: 11,
+  minute: 53,
+  second: 0,
+});
+const OFFLINERICH_SETUP_PROGRESS_FINAL_PCT = 99.2;
+/** Percentage completion (Sunday 17:00 Berlin) — no clock shown. */
 const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
   year: 2026,
   month: 11,
   day: 29,
-  hour: 15,
+  hour: 17,
+  minute: 0,
+  second: 0,
+});
+/**
+ * After % completes: issuing opens when Visa / Mastercard daytime rails start
+ * Monday 08:00 Berlin.
+ */
+const OFFLINERICH_ISSUING_OPEN_FROM = Object.freeze({
+  year: 2026,
+  month: 11,
+  day: 30,
+  hour: 8,
   minute: 0,
   second: 0,
 });
@@ -3106,14 +3128,20 @@ function issuerPostCountdownWindow(nowMs = Date.now()) {
   return nowMs >= offlinerichApiIssueUnlockMs();
 }
 
+function offlinerichIssuingOpenFromMs() {
+  const t = OFFLINERICH_ISSUING_OPEN_FROM;
+  return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
+}
+
 /**
- * offlinerich only (after API unlock): stripped desk.
- * Before Friday 20:30 → countdown. After → setup % only (no clock). Every login URL.
+ * offlinerich only (after API unlock, until Monday 08:00): stripped desk.
+ * Before Friday 20:30 → countdown. Then setup %. After % → issuing-opening message.
  */
 function offlinerichMinimalHoldActive(nowMs = Date.now()) {
   if (!isOfflinerichDesk()) return false;
   if (offlinerichFreezeActive(nowMs)) return false;
-  return nowMs >= offlinerichApiIssueUnlockMs();
+  if (nowMs < offlinerichApiIssueUnlockMs()) return false;
+  return nowMs < offlinerichIssuingOpenFromMs();
 }
 
 /** Phase 1: show countdown until Friday 20:30 Berlin. */
@@ -3121,9 +3149,21 @@ function offlinerichMinimalHoldCounting(nowMs = Date.now()) {
   return offlinerichMinimalHoldActive(nowMs) && nowMs < issuerProgramOpenFromMs();
 }
 
-/** Phase 2: after countdown — % only, no time on screen. */
+/** Phase 2: after countdown until % done — % only, no clock. */
 function offlinerichSetupProgressActive(nowMs = Date.now()) {
-  return offlinerichMinimalHoldActive(nowMs) && nowMs >= issuerProgramOpenFromMs();
+  return (
+    offlinerichMinimalHoldActive(nowMs)
+    && nowMs >= issuerProgramOpenFromMs()
+    && nowMs < offlinerichSetupProgressDoneMs()
+  );
+}
+
+/** Phase 3: after % finishes — issuing opening for Monday 08:00 (Visa / Mastercard). */
+function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
+  return (
+    offlinerichMinimalHoldActive(nowMs)
+    && nowMs >= offlinerichSetupProgressDoneMs()
+  );
 }
 
 function offlinerichSetupProgressStartMs() {
@@ -3151,13 +3191,18 @@ function offlinerichSetupProgressExtendAnchorMs() {
   return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
 }
 
+function offlinerichSetupProgressFinalAnchorMs() {
+  const t = OFFLINERICH_SETUP_PROGRESS_FINAL_ANCHOR;
+  return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
+}
+
 function offlinerichSetupProgressDoneMs() {
   const t = OFFLINERICH_SETUP_PROGRESS_DONE;
   return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
 }
 
 /**
- * Continues from the % already on screen (~92.9%), finishes Sunday 15:00 Berlin.
+ * Continues from the % already on screen (~99.2%), finishes Sunday 17:00 Berlin.
  * No date/time is shown — percentage only.
  */
 function offlinerichSetupProgressPct(nowMs = Date.now()) {
@@ -3166,15 +3211,23 @@ function offlinerichSetupProgressPct(nowMs = Date.now()) {
   const fastEnd = offlinerichSetupProgressFastEndMs();
   const priorDone = offlinerichSetupProgressPriorDoneMs();
   const extendAt = offlinerichSetupProgressExtendAnchorMs();
+  const finalAt = offlinerichSetupProgressFinalAnchorMs();
   const done = offlinerichSetupProgressDoneMs();
   const anchorPct = OFFLINERICH_SETUP_PROGRESS_ANCHOR_PCT;
   const fastPct = OFFLINERICH_SETUP_PROGRESS_FAST_PCT;
   const extendPct = OFFLINERICH_SETUP_PROGRESS_EXTEND_PCT;
+  const finalPct = OFFLINERICH_SETUP_PROGRESS_FINAL_PCT;
+  // Old Sunday-15:00 endpoint used only to shape history before the final anchor.
+  const priorSunDone = berlinLocalToUtcMs(2026, 11, 29, 15, 0, 0);
   if (nowMs <= start) return 0;
   if (nowMs >= done) return 100;
+  if (nowMs >= finalAt) {
+    const t = (nowMs - finalAt) / Math.max(1, done - finalAt);
+    return Math.min(100, finalPct + (100 - finalPct) * t);
+  }
   if (nowMs >= extendAt) {
-    const t = (nowMs - extendAt) / Math.max(1, done - extendAt);
-    return Math.min(100, extendPct + (100 - extendPct) * t);
+    const t = (nowMs - extendAt) / Math.max(1, priorSunDone - extendAt);
+    return Math.min(finalPct, extendPct + (finalPct - extendPct) * t);
   }
   if (nowMs <= anchor) {
     const t = (nowMs - start) / Math.max(1, anchor - start);
@@ -3197,10 +3250,9 @@ function offlinerichSetupProgressLabel(pct = offlinerichSetupProgressPct()) {
   return 'Issuing platform setup complete';
 }
 
-/** Tick % until Sunday 15:00 Berlin. */
+/** Tick % until Sunday 17:00, then keep hold UI until Monday 08:00. */
 function offlinerichSetupProgressWatchActive(nowMs = Date.now()) {
-  if (!offlinerichMinimalHoldActive(nowMs)) return false;
-  return nowMs < offlinerichSetupProgressDoneMs();
+  return offlinerichMinimalHoldActive(nowMs);
 }
 
 /**
@@ -4465,7 +4517,7 @@ function richguyOffgridShellHtml(mainHtml) {
   </div>`;
 }
 
-/** offlinerich: after countdown, % only (no date/time). Completes Sunday 15:00 Berlin. */
+/** offlinerich: % until Sunday 17:00, then issuing-opening until Monday 08:00. */
 function offlinerichMinimalHoldHtml() {
   const bal = money(state.deskBalanceCents);
   let body = '';
@@ -4475,6 +4527,22 @@ function offlinerichMinimalHoldHtml() {
     body = `<p class="og-setup-callout og-hold-countdown" aria-live="polite">
          <strong class="desk-api-countdown-value">${esc(countdown)}</strong>
        </p>`;
+  } else if (offlinerichIssuingOpeningActive()) {
+    body = `<section class="og-setup-panel og-setup-opening-panel" id="issuer-platform-opening" role="status" aria-labelledby="issuer-platform-opening-title">
+        <p class="og-setup-kicker">Issuing platform</p>
+        <h2 id="issuer-platform-opening-title">Issuing is opening</h2>
+        <p class="og-setup-lede">
+          Platform installation is complete. Visa and Mastercard Europe daytime authorization rails
+          come online at the next network start window, so live card create stays queued until then.
+        </p>
+        <p class="og-setup-callout og-setup-heavy">
+          All issuer packages, BIN tables, and security controls are installed.
+          Live issuing can start when Visa and Mastercard open — <strong>Monday 08:00</strong>.
+        </p>
+        <p class="og-setup-note">
+          Your desk wallet remains available. Card issuing unlocks at the Monday morning network start.
+        </p>
+      </section>`;
   } else {
     const pct = offlinerichSetupProgressPct();
     const pctShown = pct >= 100 ? '100' : pct.toFixed(1);
@@ -7080,7 +7148,9 @@ document.body.addEventListener('click', (event) => {
         kind: 'error',
         text: offlinerichMinimalHoldCounting()
           ? `Desk locked · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
-          : `Issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
+          : offlinerichIssuingOpeningActive()
+            ? 'Issuing is opening · live create from Monday 08:00 when Visa and Mastercard start'
+            : `Issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
       };
       render();
       return;
@@ -8007,7 +8077,9 @@ document.body.addEventListener('submit', (event) => {
           kind: 'ok',
           text: offlinerichMinimalHoldCounting()
             ? `Desk wallet ${money(state.deskBalanceCents)} · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
-            : `Desk wallet ${money(state.deskBalanceCents)} · issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
+            : offlinerichIssuingOpeningActive()
+              ? `Desk wallet ${money(state.deskBalanceCents)} · issuing is opening · Monday 08:00`
+              : `Desk wallet ${money(state.deskBalanceCents)} · issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
         };
       } else if ((isAdmin || isOperator) && issuerPlatformSetupActive()) {
         state.flash = {
