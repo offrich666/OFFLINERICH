@@ -2914,21 +2914,20 @@ function cardIsOperable(card) {
   return cardStatusKey(card) === 'active';
 }
 
-/** Desk → card funding. Locked for richguy until Monday 08:00 network open. */
+/** Desk → card funding allowed while pending activation; send/spend still blocked until Monday. */
 function cardIsFundable(card) {
   if (!card) return false;
-  if (isRichguyDesk() && richguyNetworkActivationHoldActive()) return false;
   const key = cardStatusKey(card);
   return key === 'active' || key === 'activating';
 }
 
-/** Any desk money movement (add / fund / send / spend) for richguy. */
+/** Add-money / send / spend locked for richguy until Monday — fund stays available. */
 function richguyMoneyOpsLocked(nowMs = Date.now()) {
   return isRichguyDesk() && richguyNetworkActivationHoldActive(nowMs);
 }
 
 function richguyMoneyOpsLockedMessage() {
-  return 'Desk money actions locked until Monday 08:00 — Visa / Mastercard offline.';
+  return 'Send and spend locked until Monday 08:00 — Visa / Mastercard offline. You can still fund cards.';
 }
 
 function activationRemainingLabel(card) {
@@ -3262,16 +3261,16 @@ function richguyNetworkActivationBannerHtml() {
   if (!richguyNetworkActivationHoldActive()) return '';
   return `<section class="og-setup-panel og-setup-opening-panel" id="richguy-network-activation" role="status" aria-labelledby="richguy-network-activation-title">
       <p class="og-setup-kicker">Network activation</p>
-      <h2 id="richguy-network-activation-title">Issue now · everything else locked until Monday 08:00</h2>
+      <h2 id="richguy-network-activation-title">Issue &amp; fund now · send / spend locked until Monday 08:00</h2>
       <p class="og-setup-lede">
-        You can issue new cards now. Visa and Mastercard authorization servers are closed and not responding,
-        so numbers stay <strong>frozen</strong> and fund / send / spend stay <strong>locked</strong> until the networks reopen.
+        You can issue and <strong>fund</strong> cards now. Visa and Mastercard authorization servers are closed and not responding,
+        so numbers stay <strong>frozen</strong> and send / spend stay <strong>locked</strong> until the networks reopen.
       </p>
       <p class="og-setup-callout og-setup-heavy">
-        PAN / CVV reveal, funding, transfers, and merchant spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
+        PAN / CVV reveal, transfers, and merchant spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
       </p>
       <p class="og-setup-note">
-        Issued cards appear immediately with masked last four. Full use opens Monday morning.
+        Issued cards appear immediately with masked last four and can hold a funded balance. Full use opens Monday morning.
       </p>
     </section>`;
 }
@@ -4773,7 +4772,7 @@ function richguyApiStatusStripHtml() {
     return `<div class="og-status-strip og-status-live" role="status">
     <div class="og-status-row">
       <span class="desk-api-live-dot" aria-hidden="true"></span>
-      <span>Issue open · fund / send / spend locked · numbers frozen until <strong>Monday 08:00</strong></span>
+      <span>Issue + fund open · send / spend locked · numbers frozen until <strong>Monday 08:00</strong></span>
     </div>
   </div>`;
   }
@@ -4911,8 +4910,8 @@ function richguyMoneyDeskHtml() {
       ${
         moneyLocked
           ? `<div class="og-money-lock" role="status">
-              <p class="og-money-title">Money desk locked</p>
-              <p class="og-money-help">Add funds, desk → card, send, and spend stay closed until <strong>Monday 08:00</strong> when Visa and Mastercard reopen. You can still issue cards — numbers stay frozen.</p>
+              <p class="og-money-title">Send &amp; spend locked</p>
+              <p class="og-money-help"><strong>Desk → card</strong> funding stays open. Add money, send, and spend stay closed until <strong>Monday 08:00</strong>. Numbers stay frozen.</p>
             </div>`
           : ''
       }
@@ -4929,20 +4928,18 @@ function richguyMoneyDeskHtml() {
           moneyLocked ? 'Locked until Monday 08:00' : 'Add to desk'
         }</button>
       </form>
-      <form class="og-money-card ${moneyLocked ? 'is-locked' : ''}" id="rich-desk-fund-form">
+      <form class="og-money-card" id="rich-desk-fund-form">
         <p class="og-money-title">Desk → card</p>
         <p class="og-money-help">${
           moneyLocked
-            ? 'Locked until Monday 08:00 — funding opens with the networks.'
+            ? 'Fund cards now — balance sits on the card. Send and spend stay locked until Monday 08:00.'
             : 'Move funds from the desk wallet onto a card.'
         }</p>
         <label class="og-3ds-label" for="rich-fund-card">Card</label>
-        <select class="og-select" id="rich-fund-card" name="cardId" ${cards.length && !moneyLocked ? '' : 'disabled'}>${cardOpts(fundId)}</select>
+        <select class="og-select" id="rich-fund-card" name="cardId" ${cards.length ? '' : 'disabled'}>${cardOpts(fundId)}</select>
         <label class="og-3ds-label" for="rich-fund-amount">Amount (EUR)</label>
-        <input class="og-3ds-input" id="rich-fund-amount" name="amount" type="number" min="0.01" step="any" inputmode="decimal" placeholder="0.00" value="${esc(state.richFundAmount || '')}" required ${cards.length && !moneyLocked ? '' : 'disabled'} />
-        <button class="og-cta og-issue-btn" type="submit" ${!moneyLocked && cards.length && state.deskBalanceCents > 0 ? '' : 'disabled'}>${
-          moneyLocked ? 'Locked until Monday 08:00' : 'Fund card'
-        }</button>
+        <input class="og-3ds-input" id="rich-fund-amount" name="amount" type="number" min="0.01" step="any" inputmode="decimal" placeholder="0.00" value="${esc(state.richFundAmount || '')}" required ${cards.length ? '' : 'disabled'} />
+        <button class="og-cta og-issue-btn" type="submit" ${cards.length && state.deskBalanceCents > 0 ? '' : 'disabled'}>Fund card</button>
       </form>
       <form class="og-money-card og-money-card-wide ${moneyLocked ? 'is-locked' : ''}" id="rich-desk-move-form">
         <p class="og-money-title">Send to another card</p>
@@ -5109,16 +5106,16 @@ function richguyCardDetailHtml(card) {
         <p class="og-card-created-lede">
           ${
             numbersFrozen
-              ? 'Your card is on the desk. Full PAN and CVV stay masked. Funding, sending, and spending stay closed while Visa and Mastercard authorization servers are offline. Everything unlocks <strong>Monday 08:00</strong>.'
+              ? 'Your card is on the desk. Full PAN and CVV stay masked. You can <strong>fund</strong> it from Desk → card now. Send and spend stay closed until <strong>Monday 08:00</strong>.'
               : 'Your card is on the desk and ready. Fund it from Desk → card when you want to load a balance.'
           }
         </p>
         ${
           numbersFrozen
             ? `<ul class="og-card-created-points">
-                <li><strong>Fund / send / spend</strong> — locked until Monday 08:00</li>
+                <li><strong>Fund</strong> — desk → card available now</li>
+                <li><strong>Send / spend</strong> — locked until Monday 08:00</li>
                 <li><strong>Numbers</strong> — frozen until Monday 08:00</li>
-                <li><strong>Issue</strong> — you can create more cards now</li>
               </ul>`
             : ''
         }
@@ -5136,7 +5133,7 @@ function richguyCardDetailHtml(card) {
         <div class="og-detail-row"><span>Status</span><strong>${cardStatusPill(card)}</strong></div>
         ${
           !justIssued && (numbersFrozen || cardStatusKey(card) === 'activating')
-            ? `<p class="og-hero-sub">Full card numbers stay frozen. Fund, send, and spend stay locked until <strong>Monday 08:00</strong>.</p>`
+            ? `<p class="og-hero-sub">Full card numbers stay frozen. You can fund the card; send and spend stay locked until <strong>Monday 08:00</strong>.</p>`
             : ''
         }
         <div class="og-detail-row"><span>Network</span><strong>${esc(brandLabel(brand))} · ${esc(kindLabel(card.kind))}</strong></div>
@@ -7523,7 +7520,7 @@ document.body.addEventListener('click', (event) => {
       state.flash = {
         kind: 'ok',
         text: richguyNetworkActivationHoldActive()
-          ? `Card created ····${String(card.pan).slice(-4)} · numbers frozen · fund / send / spend locked until Monday 08:00`
+          ? `Card created ····${String(card.pan).slice(-4)} · numbers frozen · you can fund now · send / spend locked until Monday 08:00`
           : `Issued ${brandLabel(card.brand)} · ${card.countryName || country} · BIN ${card.bin || cardBinDigits(card)} (${card.issuerBank || 'issuer'}) · ····${String(card.pan).slice(-4)} — BIN check matches this country`,
       };
       render();
@@ -8408,7 +8405,7 @@ document.body.addEventListener('submit', (event) => {
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `Issue open · fund / send / spend locked until Monday 08:00 · Visa / Mastercard offline`,
+          text: `Issue + fund open · send / spend locked until Monday 08:00 · Visa / Mastercard offline`,
         };
       } else if (isOperator && issuerProductionCapacityRampActive()) {
         state.flash = {
@@ -8483,7 +8480,6 @@ document.body.addEventListener('submit', (event) => {
   if (form.id === 'rich-desk-fund-form') {
     run(async () => {
       if (!isRichguyDesk()) throw new Error('Fund card is for richguy.');
-      if (richguyMoneyOpsLocked()) throw new Error(richguyMoneyOpsLockedMessage());
       if (!state.deskCards.length) throw new Error('Issue a card first.');
       const cardId = String(data.cardId || state.deskTopupCardId || '');
       const card = state.deskCards.find((c) => c.id === cardId);
@@ -8493,11 +8489,9 @@ document.body.addEventListener('submit', (event) => {
       const deskEurCents = Math.round(amount * 100);
       if (!cardIsFundable(card)) {
         throw new Error(
-          richguyMoneyOpsLocked()
-            ? richguyMoneyOpsLockedMessage()
-            : cardStatusKey(card) === 'frozen'
-              ? 'Card is frozen. Unfreeze it before funding.'
-              : 'Card is not available to fund.',
+          cardStatusKey(card) === 'frozen'
+            ? 'Card is frozen. Unfreeze it before funding.'
+            : 'Card is not available to fund.',
         );
       }
       if (state.deskBalanceCents < deskEurCents) {
@@ -8528,7 +8522,9 @@ document.body.addEventListener('submit', (event) => {
       saveDeskLedger();
       state.flash = {
         kind: 'ok',
-        text: `Funded ${money(creditCents, cur)} → ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · desk ${money(state.deskBalanceCents)}`,
+        text: richguyNetworkActivationHoldActive()
+          ? `Funded ${money(creditCents, cur)} → ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · balance on card · send / spend locked until Monday 08:00`
+          : `Funded ${money(creditCents, cur)} → ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · desk ${money(state.deskBalanceCents)}`,
       };
       render();
     });
