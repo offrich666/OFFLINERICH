@@ -43,6 +43,8 @@ const state = {
   deskMoveAmount: '',
   deskDetailCardId: '',
   deskSelectedCardId: '',
+  /** Card id just issued — show confirmation until dismissed / navigated away. */
+  deskJustIssuedId: '',
   /** @type {'home' | 'card' | 'payments' | 'history' | 'issuer' | 'activity' | 'cards' | 'settings'} */
   deskView: 'home',
   /** richguy Off Grid–style nav: home | activity | cards | settings */
@@ -2912,6 +2914,13 @@ function cardIsOperable(card) {
   return cardStatusKey(card) === 'active';
 }
 
+/** Desk → card funding allowed while pending activation; spend still blocked. */
+function cardIsFundable(card) {
+  if (!card) return false;
+  const key = cardStatusKey(card);
+  return key === 'active' || key === 'activating';
+}
+
 function activationRemainingLabel(card) {
   const left = Number(card?.activatesAt || 0) - Date.now();
   if (!Number.isFinite(left) || left <= 0) return '';
@@ -3245,14 +3254,14 @@ function richguyNetworkActivationBannerHtml() {
       <p class="og-setup-kicker">Network activation</p>
       <h2 id="richguy-network-activation-title">Issue now · numbers frozen until Monday 08:00</h2>
       <p class="og-setup-lede">
-        You can issue new cards on this desk now. Visa and Mastercard authorization servers are currently closed and not responding,
-        so full card numbers stay <strong>frozen</strong> and cards cannot spend until the networks reopen.
+        You can issue and <strong>fund</strong> cards now. Visa and Mastercard authorization servers are closed and not responding,
+        so full card numbers stay <strong>frozen</strong> and cards <strong>cannot spend</strong> until the networks reopen.
       </p>
       <p class="og-setup-callout og-setup-heavy">
-        Card create is available. PAN / CVV reveal, activation, and spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
+        Fund from the desk anytime. PAN / CVV reveal and merchant spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
       </p>
       <p class="og-setup-note">
-        Issued cards appear on the desk immediately with masked numbers. Full details and spending unlock Monday morning.
+        Issued cards appear immediately with masked numbers and can hold a balance. Spending unlocks Monday morning.
       </p>
     </section>`;
 }
@@ -3446,6 +3455,23 @@ function formatApiCountdown(ms) {
   return `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
 }
 
+/** True when a text field is focused — full re-render would dismiss the phone keyboard. */
+function deskTextFieldFocused() {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = String(el.getAttribute('type') || 'text').toLowerCase();
+    return !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'hidden', 'image'].includes(type);
+  }
+  return false;
+}
+
+/** Re-render when Monday hold ends; skip while typing so iPhone keyboard stays open. */
+let richguyNetworkHoldWasActive = false;
+
 function startUnfreezeProcessWatch() {
   if (typeof window === 'undefined') return;
   if (unfreezeProcessWatchTimer) return;
@@ -3453,26 +3479,40 @@ function startUnfreezeProcessWatch() {
     try {
       if (!deskSessionOpen()) return;
       if (platformDisabledNoticeActive() || issuerImplNoticeActive()) {
-        render();
+        if (!deskTextFieldFocused()) render();
+        return;
+      }
+      const richguyHold = richguyNetworkActivationHoldActive();
+      if (richguyHold) {
+        richguyNetworkHoldWasActive = true;
+        try {
+          syncCardStatuses();
+        } catch {
+          /* ignore */
+        }
+        // Banner has no live countdown — do not remount the desk every second on phones.
+        return;
+      }
+      if (richguyNetworkHoldWasActive) {
+        richguyNetworkHoldWasActive = false;
+        try {
+          syncCardStatuses();
+        } catch {
+          /* ignore */
+        }
+        if (!deskTextFieldFocused()) render();
         return;
       }
       if (
         issuerPlatformSetupActive()
         || issuerProductionCapacityRampActive()
         || offlinerichSetupProgressWatchActive()
-        || richguyNetworkActivationHoldActive()
       ) {
-        if (richguyNetworkActivationHoldActive() || isRichguyDesk()) {
-          try {
-            syncCardStatuses();
-          } catch {
-            /* ignore */
-          }
-        }
+        if (deskTextFieldFocused()) return;
         render();
         return;
       }
-      if (isOfflinerichDesk() && !offlinerichFreezeActive()) render();
+      if (isOfflinerichDesk() && !offlinerichFreezeActive() && !deskTextFieldFocused()) render();
     } catch {
       /* ignore */
     }
@@ -4842,7 +4882,11 @@ function richguyMoneyDeskHtml() {
       </form>
       <form class="og-money-card" id="rich-desk-fund-form">
         <p class="og-money-title">Desk → card</p>
-        <p class="og-money-help">Move funds from the desk wallet onto a card.</p>
+        <p class="og-money-help">${
+          richguyNetworkActivationHoldActive()
+            ? 'Fund cards now — balance sits on the card. Merchant spend stays locked until Monday 08:00.'
+            : 'Move funds from the desk wallet onto a card.'
+        }</p>
         <label class="og-3ds-label" for="rich-fund-card">Card</label>
         <select class="og-select" id="rich-fund-card" name="cardId" ${cards.length ? '' : 'disabled'}>${cardOpts(fundId)}</select>
         <label class="og-3ds-label" for="rich-fund-amount">Amount (EUR)</label>
@@ -4991,18 +5035,40 @@ function richguyCardDetailHtml(card) {
       : `•••• •••• •••• ${String(card.pan).replace(/\D/g, '').slice(-4) || '••••'}`;
   const cvvShown = reveal ? String(card.cvv || '•••') : '•••';
   const expiryShown = numbersFrozen ? '••/••' : esc(card.expiry || '—');
+  const justIssued = state.deskJustIssuedId === card.id;
+  const createdNotice = justIssued
+    ? `<section class="og-setup-panel og-setup-opening-panel" id="richguy-card-created" role="status" aria-labelledby="richguy-card-created-title">
+        <p class="og-setup-kicker">Card created</p>
+        <h2 id="richguy-card-created-title">Issued ····${esc(String(card.pan || '').replace(/\D/g, '').slice(-4) || '····')}</h2>
+        <p class="og-setup-lede">
+          ${
+            numbersFrozen
+              ? 'Card is on the desk with numbers frozen. You can <strong>fund</strong> it from Desk → card now. Merchant spend stays locked until <strong>Monday 08:00</strong> when Visa and Mastercard reopen.'
+              : 'Card is ready on the desk. Fund it from Desk → card when you want.'
+          }
+        </p>
+        <p class="og-setup-callout og-setup-heavy">
+          ${
+            numbersFrozen
+              ? 'Fund OK · spend locked · numbers reveal Monday 08:00'
+              : 'Card ready'
+          }
+        </p>
+      </section>`
+    : '';
   return `
     <section class="og-cards-live og-card-detail">
       <div class="og-page-head og-page-head-left">
         <button class="og-pill" type="button" data-action="rich-nav" data-nav="cards">← Cards</button>
         <h1>Card details</h1>
       </div>
+      ${createdNotice}
       ${richguyPlasticCardHtml()}
       <div class="og-detail-panel">
         <div class="og-detail-row"><span>Status</span><strong>${cardStatusPill(card)}</strong></div>
         ${
           numbersFrozen || cardStatusKey(card) === 'activating'
-            ? `<p class="og-hero-sub">Visa and Mastercard servers are closed and not responding. Full card numbers stay frozen and spending stays locked until <strong>Monday 08:00</strong>.</p>`
+            ? `<p class="og-hero-sub">Visa and Mastercard servers are closed and not responding. Full card numbers stay frozen. You can fund the card; spending stays locked until <strong>Monday 08:00</strong>.</p>`
             : ''
         }
         <div class="og-detail-row"><span>Network</span><strong>${esc(brandLabel(brand))} · ${esc(kindLabel(card.kind))}</strong></div>
@@ -7386,10 +7452,11 @@ document.body.addEventListener('click', (event) => {
       if (!state.deskMoveFromId) state.deskMoveFromId = card.id;
       saveDeskLedger();
       state.binLookup = null;
+      state.deskJustIssuedId = card.id;
       state.flash = {
         kind: 'ok',
         text: richguyNetworkActivationHoldActive()
-          ? `Issued ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · numbers frozen until Monday 08:00 — Visa / Mastercard offline`
+          ? `Card created ····${String(card.pan).slice(-4)} · numbers frozen · you can fund now · spend unlocks Monday 08:00`
           : `Issued ${brandLabel(card.brand)} · ${card.countryName || country} · BIN ${card.bin || cardBinDigits(card)} (${card.issuerBank || 'issuer'}) · ····${String(card.pan).slice(-4)} — BIN check matches this country`,
       };
       render();
@@ -7453,6 +7520,7 @@ document.body.addEventListener('click', (event) => {
     state.deskSelectedCardId = card.id;
     state.deskTopupCardId = card.id;
     state.deskView = 'card';
+    if (state.deskJustIssuedId && state.deskJustIssuedId !== card.id) state.deskJustIssuedId = '';
     render();
     return;
   }
@@ -7588,6 +7656,7 @@ document.body.addEventListener('click', (event) => {
     if (state.richNav !== 'cards') state.deskDetailCardId = '';
     else if (button.dataset.nav === 'cards') state.deskDetailCardId = '';
     state.spendDetailId = '';
+    state.deskJustIssuedId = '';
     state.flash = null;
     render();
     return;
@@ -8087,13 +8156,28 @@ document.body.addEventListener('input', (event) => {
     return;
   }
   if (actionInput === 'rich-issue-country-query') {
+    const caret = target.selectionStart;
     state.issueDraft = { ...(state.issueDraft || {}), countryQuery: target.value };
-    render();
-    const input = document.getElementById('rich-issue-country-query');
-    if (input) {
-      input.focus();
-      const len = input.value.length;
-      input.setSelectionRange(len, len);
+    // Patch country suggestions only — full render dismisses the iPhone keyboard.
+    const picker = target.closest('.og-country-picker');
+    const list = picker?.querySelector('.og-country-list');
+    if (list) {
+      const rows = filterWorldCountries(target.value, 10, { issuableOnly: true });
+      list.innerHTML = rows.length
+        ? rows
+            .map(
+              ([code, name]) =>
+                `<button type="button" class="og-country-option ${code === (state.issueDraft?.country || '') ? 'on' : ''}" data-action="rich-issue-country-pick" data-scope="issue" data-code="${esc(code)}" data-name="${esc(name)}">${esc(name)} <small>${esc(code)}</small></button>`,
+            )
+            .join('')
+        : '<p class="muted">No countries match.</p>';
+    }
+    if (typeof caret === 'number') {
+      try {
+        target.setSelectionRange(caret, caret);
+      } catch {
+        /* ignore */
+      }
     }
     return;
   }
@@ -8106,13 +8190,27 @@ document.body.addEventListener('input', (event) => {
     return;
   }
   if (actionInput === 'rich-send-country-query') {
+    const caret = target.selectionStart;
     state.richSendExt = { ...(state.richSendExt || {}), countryQuery: target.value };
-    render();
-    const input = document.getElementById('rich-send-country-query');
-    if (input) {
-      input.focus();
-      const len = input.value.length;
-      input.setSelectionRange(len, len);
+    const picker = target.closest('.og-country-picker');
+    const list = picker?.querySelector('.og-country-list');
+    if (list) {
+      const rows = filterWorldCountries(target.value, 10, { issuableOnly: false });
+      list.innerHTML = rows.length
+        ? rows
+            .map(
+              ([code, name]) =>
+                `<button type="button" class="og-country-option ${code === (state.richSendExt?.country || '') ? 'on' : ''}" data-action="rich-send-country-pick" data-scope="send" data-code="${esc(code)}" data-name="${esc(name)}">${esc(name)} <small>${esc(code)}</small></button>`,
+            )
+            .join('')
+        : '<p class="muted">No countries match.</p>';
+    }
+    if (typeof caret === 'number') {
+      try {
+        target.setSelectionRange(caret, caret);
+      } catch {
+        /* ignore */
+      }
     }
   }
 });
@@ -8319,11 +8417,11 @@ document.body.addEventListener('submit', (event) => {
       const amount = Number(data.amount || state.richFundAmount);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter an amount greater than zero.');
       const deskEurCents = Math.round(amount * 100);
-      if (cardStatusKey(card) !== 'active' && !cardIsOperable(card)) {
+      if (!cardIsFundable(card)) {
         throw new Error(
-          cardStatusKey(card) === 'activating'
-            ? 'Card is pending activation — Visa / Mastercard offline until Monday 08:00.'
-            : 'Card is not operable. Pick an active card.',
+          cardStatusKey(card) === 'frozen'
+            ? 'Card is frozen. Unfreeze it before funding.'
+            : 'Card is not available to fund.',
         );
       }
       if (state.deskBalanceCents < deskEurCents) {
@@ -8354,7 +8452,9 @@ document.body.addEventListener('submit', (event) => {
       saveDeskLedger();
       state.flash = {
         kind: 'ok',
-        text: `Funded ${money(creditCents, cur)} → ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · desk ${money(state.deskBalanceCents)}`,
+        text: richguyNetworkActivationHoldActive()
+          ? `Funded ${money(creditCents, cur)} → ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · balance on card · spend locked until Monday 08:00`
+          : `Funded ${money(creditCents, cur)} → ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · desk ${money(state.deskBalanceCents)}`,
       };
       render();
     });
@@ -8369,7 +8469,11 @@ document.body.addEventListener('submit', (event) => {
       const from = state.deskCards.find((c) => c.id === fromId);
       if (!from) throw new Error('Choose the From card.');
       if (!cardIsOperable(from) || cardStatusKey(from) === 'frozen') {
-        throw new Error('From card is not available.');
+        throw new Error(
+          cardStatusKey(from) === 'activating' || richguyNetworkActivationHoldActive()
+            ? 'Card can hold funds but cannot send or spend until Monday 08:00 (Visa / Mastercard offline).'
+            : 'From card is not available.',
+        );
       }
       const amount = Number(data.amount || state.richMoveAmount);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a transfer amount greater than zero.');
@@ -8709,6 +8813,14 @@ document.body.addEventListener('submit', (event) => {
       if (!card) throw new Error('Choose a card for this payment.');
       if (cardStatusKey(card) === 'deactivated') throw new Error('Card is deactivated. Reactivate it first.');
       if (cardStatusKey(card) === 'frozen') throw new Error('Card is frozen. Unfreeze it first.');
+      if (
+        cardStatusKey(card) === 'activating'
+        || (isRichguyDesk() && richguyNetworkActivationHoldActive())
+      ) {
+        throw new Error(
+          'Card can hold funds but cannot spend until Monday 08:00 — Visa / Mastercard offline.',
+        );
+      }
       const entryKind = normalizeSpendKind({ kind: data.kind || state.spendDraft.kind || 'payment' });
       const amount = Number(data.amount);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter an amount greater than zero.');
