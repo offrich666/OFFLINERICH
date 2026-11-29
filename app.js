@@ -2923,7 +2923,7 @@ function cardIsFundable(card) {
 
 /** Add-money / send / spend locked for richguy until Monday — fund stays available. */
 function richguyMoneyOpsLocked(nowMs = Date.now()) {
-  return isRichguyDesk() && richguyNetworkActivationHoldActive(nowMs);
+  return richguyNetworkActivationHoldActive(nowMs);
 }
 
 function richguyMoneyOpsLockedMessage() {
@@ -2954,7 +2954,7 @@ function cardStatusPill(card) {
     return '<span class="pill bad">Frozen</span>';
   }
   if (key === 'activating') {
-    if (card?.networkPending || (isRichguyDesk() && richguyNetworkActivationHoldActive())) {
+    if (card?.networkPending || richguyNetworkActivationHoldActive()) {
       return '<span class="pill warn">Pending activation · Visa / Mastercard offline</span>';
     }
     const left = activationRemainingLabel(card);
@@ -3194,7 +3194,8 @@ function offlinerichMinimalHoldActive(nowMs = Date.now()) {
   if (!isOfflinerichDesk()) return false;
   if (offlinerichFreezeActive(nowMs)) return false;
   if (nowMs < offlinerichApiIssueUnlockMs()) return false;
-  return nowMs < offlinerichIssuingOpenFromMs();
+  // After setup % completes, offlinerich moves into the same live desk flow as richguy.
+  return nowMs < offlinerichSetupProgressDoneMs();
 }
 
 /** Phase 1: show countdown until Friday 20:30 Berlin. */
@@ -3224,7 +3225,13 @@ function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
  * (Visa / Mastercard daytime rails closed / not responding).
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
-  return isRichguyDesk() && nowMs < offlinerichIssuingOpenFromMs();
+  return (
+    nowMs < offlinerichIssuingOpenFromMs()
+    && (
+      isRichguyDesk()
+      || (isOfflinerichDesk() && nowMs >= offlinerichSetupProgressDoneMs())
+    )
+  );
 }
 
 /** richguy: PAN / CVV stay frozen until Monday 08:00. */
@@ -7452,7 +7459,7 @@ document.body.addEventListener('click', (event) => {
         countryName: countryName(issueCountry) || countryName(country),
         holder: [firstName, lastName].filter(Boolean).join(' ').trim(),
       });
-      if (isRichguyDesk() && richguyNetworkActivationHoldActive()) {
+      if (richguyNetworkActivationHoldActive()) {
         card.status = 'activating';
         card.ready = false;
         card.networkPending = true;
@@ -8862,7 +8869,7 @@ document.body.addEventListener('submit', (event) => {
       if (cardStatusKey(card) === 'frozen') throw new Error('Card is frozen. Unfreeze it first.');
       if (
         cardStatusKey(card) === 'activating'
-        || (isRichguyDesk() && richguyNetworkActivationHoldActive())
+        || richguyNetworkActivationHoldActive()
       ) {
         throw new Error(
           'Card can hold funds but cannot spend until Monday 08:00 — Visa / Mastercard offline.',
