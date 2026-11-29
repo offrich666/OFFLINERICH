@@ -2472,6 +2472,65 @@ a.desk-issuer-mail { color: #7a2424; font-weight: 650; font-size: 14px; text-dec
 .og-cards-live .og-plastic {
   margin-bottom: 12px;
 }
+.og-desk-plastic {
+  width: min(380px, 100%);
+  margin: 4px auto 18px;
+  text-align: left;
+}
+.og-card-detail .og-desk-plastic {
+  margin-top: 8px;
+  margin-bottom: 16px;
+}
+.og-card-created {
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 16px 16px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(200, 176, 122, 0.28);
+  background:
+    linear-gradient(165deg, rgba(42, 38, 28, 0.92) 0%, rgba(18, 18, 18, 0.96) 100%);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+}
+.og-card-created-kicker {
+  margin: 0 0 6px;
+  color: #c8b07a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.og-card-created h2 {
+  margin: 0 0 8px;
+  color: #f6f1e6;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.og-card-created-lede {
+  margin: 0;
+  color: #c9c4b8;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.og-card-created-points {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.og-card-created-points li {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: #d8d2c6;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.og-card-created-points strong {
+  color: #f6f1e6;
+}
 
 .og-card-list {
   width: 100%;
@@ -2558,12 +2617,16 @@ a.desk-issuer-mail { color: #7a2424; font-weight: 650; font-size: 14px; text-dec
   align-items: stretch;
 }
 .og-home-pro .og-plastic,
+.og-home-pro .og-desk-plastic,
 .og-home-pro .og-hero-title,
 .og-home-pro .og-hero-sub,
 .og-home-pro > .og-cta,
 .og-home-pro > .og-cta-note {
   align-self: center;
   text-align: center;
+}
+.og-home-pro .og-desk-plastic {
+  text-align: left;
 }
 .og-money-grid {
   width: 100%;

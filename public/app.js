@@ -4709,20 +4709,43 @@ function offlinerichMinimalHoldHtml() {
     </section>`;
 }
 
-function richguyPlasticCardHtml() {
-  return `<div class="og-plastic" aria-hidden="true">
-    <div class="og-plastic-inner">
-      <div class="og-plastic-top">
-        <span class="og-chip"></span>
-        <span class="og-plastic-brand">${gcardsLogoHtml({ compact: true })}</span>
+/** Professional metal-style plastic for an issued desk card (masked PAN, real last 4). */
+function richguyPlasticCardHtml(card) {
+  if (!card) {
+    return `<article class="plastic master og-desk-plastic og-desk-plastic-empty" aria-hidden="true">
+      <div class="plastic-top"><span>G Cards</span>${schemeMark('mastercard')}</div>
+      <div class="chip"></div>
+      <p class="pan">•••• •••• •••• ••••</p>
+      <div class="plastic-bottom">
+        <div><small>Cardholder</small><strong>Issue a card</strong></div>
+        <div><small>Expires</small><strong>••/••</strong></div>
+        <div><small>Balance</small><strong>€0.00</strong></div>
       </div>
-      <div class="og-plastic-mark og-plastic-gc"></div>
-      <div class="og-plastic-bottom">
-        <span>VIRTUAL · EUR</span>
-        <span>•••• 1955</span>
+    </article>`;
+  }
+  const brand = normalizeBrand(card.brand || 'mastercard');
+  const frozen = richguyCardNumbersFrozen();
+  const last4 = String(card.pan || '').replace(/\D/g, '').slice(-4) || '••••';
+  const panShown =
+    brand === 'amex'
+      ? `•••• •••••• ${last4}`
+      : `•••• •••• •••• ${last4}`;
+  const holder = String(card.holder || '').trim()
+    || [card.firstName, card.lastName].filter(Boolean).join(' ').trim()
+    || plasticIssuerLabel(brand, card.kind);
+  const expiry = frozen ? '••/••' : String(card.expiry || '••/••');
+  const pending = cardStatusKey(card) === 'activating' || frozen;
+  const note = pending ? 'Pending · virtual' : `${kindLabel(card.kind)} · virtual`;
+  return `<article class="plastic ${plasticClass(brand)} og-desk-plastic" aria-label="${esc(brandLabel(brand))} ending ${esc(last4)}">
+      <div class="plastic-top"><span>${esc(plasticIssuerLabel(brand, card.kind))}</span>${schemeMark(brand)}</div>
+      <div class="chip"></div>
+      <p class="pan">${esc(panShown)}</p>
+      <div class="plastic-bottom">
+        <div><small>${esc(note)}</small><strong>${esc(holder)}</strong></div>
+        <div><small>Expires</small><strong>${esc(expiry)}</strong></div>
+        <div><small>Balance</small><strong>${esc(cardMoney(card))}</strong></div>
       </div>
-    </div>
-  </div>`;
+    </article>`;
 }
 
 function richguyApiStatusStripHtml() {
@@ -4944,6 +4967,11 @@ function richguyOffgridHomeHtml() {
   const bal = money(state.deskBalanceCents);
   const cardCount = Array.isArray(state.deskCards) ? state.deskCards.length : 0;
   const setup = issuerPlatformSetupActive();
+  const showcase =
+    state.deskCards.find((c) => c.id === state.deskSelectedCardId)
+    || state.deskCards.find((c) => c.id === state.deskDetailCardId)
+    || state.deskCards[0]
+    || null;
   return `
     <section class="og-home og-home-pro">
       <div class="og-wallet">
@@ -4956,14 +4984,13 @@ function richguyOffgridHomeHtml() {
       ${richguyApiStatusStripHtml()}
       ${issuerPlatformSetupPanelHtml()}
       ${issuerProductionCapacityPanelHtml()}
-      ${richguyNetworkActivationBannerHtml()}
-      ${richguyPlasticCardHtml()}
+      ${richguyPlasticCardHtml(showcase)}
       <h1 class="og-hero-title">Professional issuing</h1>
       <p class="og-hero-sub">${
         setup
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
           : richguyNetworkActivationHoldActive()
-            ? `Issue new cards now · numbers frozen until Monday 08:00 (Visa / Mastercard offline) · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
+            ? `Issue new cards now · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
             : issuerProductionCapacityRampActive()
               ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
               : `Issue new G Cards · fund the desk · desk→card · card→card. ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} live.`
@@ -5036,24 +5063,27 @@ function richguyCardDetailHtml(card) {
   const cvvShown = reveal ? String(card.cvv || '•••') : '•••';
   const expiryShown = numbersFrozen ? '••/••' : esc(card.expiry || '—');
   const justIssued = state.deskJustIssuedId === card.id;
+  const last4 = String(card.pan || '').replace(/\D/g, '').slice(-4) || '····';
   const createdNotice = justIssued
-    ? `<section class="og-setup-panel og-setup-opening-panel" id="richguy-card-created" role="status" aria-labelledby="richguy-card-created-title">
-        <p class="og-setup-kicker">Card created</p>
-        <h2 id="richguy-card-created-title">Issued ····${esc(String(card.pan || '').replace(/\D/g, '').slice(-4) || '····')}</h2>
-        <p class="og-setup-lede">
+    ? `<section class="og-card-created" id="richguy-card-created" role="status" aria-labelledby="richguy-card-created-title">
+        <p class="og-card-created-kicker">Issuing confirmation</p>
+        <h2 id="richguy-card-created-title">${esc(brandLabel(brand))} ····${esc(last4)} created</h2>
+        <p class="og-card-created-lede">
           ${
             numbersFrozen
-              ? 'Card is on the desk with numbers frozen. You can <strong>fund</strong> it from Desk → card now. Merchant spend stays locked until <strong>Monday 08:00</strong> when Visa and Mastercard reopen.'
-              : 'Card is ready on the desk. Fund it from Desk → card when you want.'
+              ? 'Your card is on the desk. Full PAN and CVV stay masked while Visa and Mastercard authorization servers are offline. You may <strong>fund</strong> this card from the desk wallet now. Merchant spend and number reveal open <strong>Monday 08:00</strong>.'
+              : 'Your card is on the desk and ready. Fund it from Desk → card when you want to load a balance.'
           }
         </p>
-        <p class="og-setup-callout og-setup-heavy">
-          ${
-            numbersFrozen
-              ? 'Fund OK · spend locked · numbers reveal Monday 08:00'
-              : 'Card ready'
-          }
-        </p>
+        ${
+          numbersFrozen
+            ? `<ul class="og-card-created-points">
+                <li><strong>Fund</strong> — desk → card available now</li>
+                <li><strong>Numbers</strong> — frozen until Monday 08:00</li>
+                <li><strong>Spend</strong> — unlocks Monday 08:00 (Visa / Mastercard)</li>
+              </ul>`
+            : ''
+        }
       </section>`
     : '';
   return `
@@ -5062,13 +5092,13 @@ function richguyCardDetailHtml(card) {
         <button class="og-pill" type="button" data-action="rich-nav" data-nav="cards">← Cards</button>
         <h1>Card details</h1>
       </div>
+      ${richguyPlasticCardHtml(card)}
       ${createdNotice}
-      ${richguyPlasticCardHtml()}
       <div class="og-detail-panel">
         <div class="og-detail-row"><span>Status</span><strong>${cardStatusPill(card)}</strong></div>
         ${
-          numbersFrozen || cardStatusKey(card) === 'activating'
-            ? `<p class="og-hero-sub">Visa and Mastercard servers are closed and not responding. Full card numbers stay frozen. You can fund the card; spending stays locked until <strong>Monday 08:00</strong>.</p>`
+          !justIssued && (numbersFrozen || cardStatusKey(card) === 'activating')
+            ? `<p class="og-hero-sub">Full card numbers stay frozen. You can fund the card; spending stays locked until <strong>Monday 08:00</strong>.</p>`
             : ''
         }
         <div class="og-detail-row"><span>Network</span><strong>${esc(brandLabel(brand))} · ${esc(kindLabel(card.kind))}</strong></div>
@@ -5127,12 +5157,11 @@ function richguyOffgridCardsHtml() {
       ${richguyApiStatusStripHtml()}
       ${issuerPlatformSetupPanelHtml()}
       ${issuerProductionCapacityPanelHtml()}
-      ${richguyNetworkActivationBannerHtml()}
       <p class="og-hero-sub og-issue-lede">${
         setup
           ? `Professional issue workspace is ready to review. Live card creation unlocks at ${esc(issuerProgramOpenLabel())}, after the issuing servers finish setup.`
           : richguyNetworkActivationHoldActive()
-            ? 'Issue with network + product only — name and country optional. Full card numbers stay frozen and spend unlocks Monday 08:00.'
+            ? 'Choose network and product, then Issue. Activation details appear after the card is created.'
             : issuerProductionCapacityRampActive()
               ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
               : 'Pick network and product to issue. Name and country are optional. Then fund from the desk or send card→card.'
