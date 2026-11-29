@@ -5066,10 +5066,10 @@ function richguyOffgridCardsHtml() {
         setup
           ? `Professional issue workspace is ready to review. Live card creation unlocks at ${esc(issuerProgramOpenLabel())}, after the issuing servers finish setup.`
           : richguyNetworkActivationHoldActive()
-            ? 'Issue cards now. Visa and Mastercard servers are closed — full card numbers stay frozen and spend unlocks Monday 08:00.'
+            ? 'Issue with network + product only — name and country optional. Full card numbers stay frozen and spend unlocks Monday 08:00.'
             : issuerProductionCapacityRampActive()
               ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
-              : 'No seed cards — issue fresh Visa, Mastercard, or Amex. Then fund from the desk or send card→card.'
+              : 'Pick network and product to issue. Name and country are optional. Then fund from the desk or send card→card.'
       }</p>
       ${richguyIssuedCardsListHtml()}
       ${
@@ -5635,7 +5635,9 @@ function deskIssuePanelHtml(options = {}) {
               <h2>New card</h2>
               <p class="muted desk-panel-help">${
                 richguy
-                  ? 'Enter name, surname and issuing country, then choose network and product. The card number’s BIN resolves to that country on BIN checkers.'
+                  ? richguyNetworkActivationHoldActive()
+                    ? 'Pick network and product, then Issue. Name, surname and country are optional for now — full numbers stay frozen until Monday 08:00.'
+                    : 'Name, surname and country are optional. Choose network and product to issue. Country (when set) drives the BIN on checkers.'
                   : 'Choose network and product. Private and Corporate caps apply per calendar day (Europe/Belgrade). Amex settles in USD; Visa and Mastercard in EUR.'
               }</p>
             </div>
@@ -7294,31 +7296,37 @@ document.body.addEventListener('click', (event) => {
       button.dataset.brand || state.issueDraft?.brand || 'visa',
     );
     const kindHint = normalizeKind(button.dataset.kind || state.issueDraft?.kind || 'private');
-    const firstName = String(state.issueDraft?.firstName || '').trim();
-    const lastName = String(state.issueDraft?.lastName || '').trim();
-    const country = String(state.issueDraft?.country || '').trim().toUpperCase();
+    let firstName = String(state.issueDraft?.firstName || '').trim();
+    let lastName = String(state.issueDraft?.lastName || '').trim();
+    let country = String(state.issueDraft?.country || '').trim().toUpperCase();
     if (isRichguyDesk() && RICHGUY_CLEAN_ISSUE_DESK) {
-      if (!firstName || !lastName) {
-        state.flash = { kind: 'error', text: 'Enter name and surname to issue the card.' };
-        render();
-        return;
-      }
+      // Name / surname / country optional — issue with network + product alone.
+      // Default country to XK so the BIN still resolves when left blank.
       if (!country || !WORLD_COUNTRIES.some(([code]) => code === country)) {
-        state.flash = { kind: 'error', text: 'Search and select the issuing country.' };
-        render();
-        return;
+        country = 'XK';
       }
-      const profile = issueProfileForCountry(country, brandHint);
+      let profile = issueProfileForCountry(country, brandHint);
       if (!profile) {
         const alts = brandsForIssueCountry(country);
-        state.flash = {
-          kind: 'error',
-          text: alts.length
-            ? `No ${brandLabel(brandHint)} BIN for ${countryName(country) || country} — use ${alts.map(brandLabel).join(' / ')}.`
-            : `No issuer BIN mapped for ${countryName(country) || country} yet — pick Kosovo, Germany, France, etc.`,
-        };
-        render();
-        return;
+        if (alts.length) {
+          // Fall back to an allowed brand for this country rather than blocking issue.
+          const fallbackBrand = normalizeBrand(alts[0]);
+          profile = issueProfileForCountry(country, fallbackBrand);
+        }
+        if (!profile) {
+          country = 'XK';
+          profile = issueProfileForCountry(country, brandHint)
+            || issueProfileForCountry(country, 'visa')
+            || issueProfileForCountry(country, 'mastercard');
+        }
+        if (!profile) {
+          state.flash = {
+            kind: 'error',
+            text: `No issuer BIN mapped for ${countryName(country) || country} — pick another country or leave blank.`,
+          };
+          render();
+          return;
+        }
       }
     }
     run(async () => {
