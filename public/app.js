@@ -109,7 +109,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261129a';
+const DESK_BUILD = '20261129b';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3166,6 +3166,30 @@ function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
   );
 }
 
+/** richguy only: preview of what offlinerich sees after % finishes (Monday opening). */
+function richguyIssuingOpeningPreviewActive() {
+  return isRichguyDesk();
+}
+
+/** Shared “Issuing is opening · Monday 08:00” panel (offlinerich live + richguy preview). */
+function issuerOpeningPanelHtml() {
+  return `<section class="og-setup-panel og-setup-opening-panel" id="issuer-platform-opening" role="status" aria-labelledby="issuer-platform-opening-title">
+      <p class="og-setup-kicker">Issuing platform</p>
+      <h2 id="issuer-platform-opening-title">Issuing is opening</h2>
+      <p class="og-setup-lede">
+        Platform installation is complete. Visa and Mastercard Europe daytime authorization rails
+        come online at the next network start window, so live card create stays queued until then.
+      </p>
+      <p class="og-setup-callout og-setup-heavy">
+        All issuer packages, BIN tables, and security controls are installed.
+        Live issuing can start when Visa and Mastercard open — <strong>Monday 08:00</strong>.
+      </p>
+      <p class="og-setup-note">
+        Your desk wallet remains available. Card issuing unlocks at the Monday morning network start.
+      </p>
+    </section>`;
+}
+
 function offlinerichSetupProgressStartMs() {
   const t = OFFLINERICH_SETUP_PROGRESS_START;
   return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
@@ -4481,7 +4505,7 @@ function gcardsLogoHtml({ compact = false } = {}) {
 }
 
 function richguyOffgridShellHtml(mainHtml) {
-  const hold = offlinerichMinimalHoldActive();
+  const hold = offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive();
   const nav = hold ? 'home' : richguyNavKey();
   const flash = state.flash
     ? `<p class="og-flash ${state.flash.kind === 'ok' ? 'ok' : 'err'}">${esc(state.flash.text)}</p>`
@@ -4528,21 +4552,7 @@ function offlinerichMinimalHoldHtml() {
          <strong class="desk-api-countdown-value">${esc(countdown)}</strong>
        </p>`;
   } else if (offlinerichIssuingOpeningActive()) {
-    body = `<section class="og-setup-panel og-setup-opening-panel" id="issuer-platform-opening" role="status" aria-labelledby="issuer-platform-opening-title">
-        <p class="og-setup-kicker">Issuing platform</p>
-        <h2 id="issuer-platform-opening-title">Issuing is opening</h2>
-        <p class="og-setup-lede">
-          Platform installation is complete. Visa and Mastercard Europe daytime authorization rails
-          come online at the next network start window, so live card create stays queued until then.
-        </p>
-        <p class="og-setup-callout og-setup-heavy">
-          All issuer packages, BIN tables, and security controls are installed.
-          Live issuing can start when Visa and Mastercard open — <strong>Monday 08:00</strong>.
-        </p>
-        <p class="og-setup-note">
-          Your desk wallet remains available. Card issuing unlocks at the Monday morning network start.
-        </p>
-      </section>`;
+    body = issuerOpeningPanelHtml();
   } else {
     const pct = offlinerichSetupProgressPct();
     const pctShown = pct >= 100 ? '100' : pct.toFixed(1);
@@ -5057,6 +5067,23 @@ function richguyOffgridDeskHtml() {
     state.richNav = 'home';
     state.deskDetailCardId = '';
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
+  }
+  // richguy preview: same Monday opening screen offlinerich will see after %.
+  if (richguyIssuingOpeningPreviewActive()) {
+    state.richNav = 'home';
+    state.deskDetailCardId = '';
+    const bal = money(OFFLINERICH_HOLD_BALANCE_CENTS);
+    const page = `
+    <section class="og-home og-home-pro og-home-hold">
+      <div class="og-wallet">
+        <div>
+          <p class="og-wallet-label">Desk wallet</p>
+          <p class="og-wallet-bal">${esc(bal)}</p>
+        </div>
+      </div>
+      ${issuerOpeningPanelHtml()}
+    </section>`;
+    return richguyOffgridShellHtml(page);
   }
   const nav = richguyNavKey();
   // Card detail always renders from Cards nav.
@@ -7143,12 +7170,12 @@ document.body.addEventListener('click', (event) => {
   }
   if (action === 'desk-issue-new') {
     if (state.deskIssuing) return;
-    if (offlinerichMinimalHoldActive()) {
+    if (offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive()) {
       state.flash = {
         kind: 'error',
         text: offlinerichMinimalHoldCounting()
           ? `Desk locked · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
-          : offlinerichIssuingOpeningActive()
+          : offlinerichIssuingOpeningActive() || richguyIssuingOpeningPreviewActive()
             ? 'Issuing is opening · live create from Monday 08:00 when Visa and Mastercard start'
             : `Issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
       };
@@ -7435,7 +7462,7 @@ document.body.addEventListener('click', (event) => {
     return;
   }
   if (action === 'rich-nav') {
-    if (offlinerichMinimalHoldActive()) return;
+    if (offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive()) return;
     if (!isRichguyDesk() && !isOfflinerichDesk()) return;
     const nav = String(button.dataset.nav || 'home').toLowerCase();
     state.richNav = ['home', 'activity', 'cards', 'settings'].includes(nav) ? nav : 'home';
@@ -8085,6 +8112,11 @@ document.body.addEventListener('submit', (event) => {
         state.flash = {
           kind: 'ok',
           text: `Professional desk open · issuing platform setup in progress · live issue ${issuerProgramOpenLabel()}`,
+        };
+      } else if (isOperator && richguyIssuingOpeningPreviewActive()) {
+        state.flash = {
+          kind: 'ok',
+          text: `Preview · issuing is opening · Monday 08:00 (same screen offlinerich gets after %)`,
         };
       } else if (isOperator && issuerProductionCapacityRampActive()) {
         state.flash = {
