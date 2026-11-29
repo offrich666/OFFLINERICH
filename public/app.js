@@ -221,22 +221,22 @@ const OFFLINERICH_SETUP_PROGRESS_EXTEND_ANCHOR = Object.freeze({
   second: 0,
 });
 const OFFLINERICH_SETUP_PROGRESS_EXTEND_PCT = 92.9;
-/** Continue from ~99.2% Sunday midday — do not jump; % finishes today 17:00. */
+/** Continue from ~99.93% already on screen — do not jump; % finishes today 20:00. */
 const OFFLINERICH_SETUP_PROGRESS_FINAL_ANCHOR = Object.freeze({
   year: 2026,
   month: 11,
   day: 29,
-  hour: 11,
-  minute: 53,
+  hour: 16,
+  minute: 32,
   second: 0,
 });
-const OFFLINERICH_SETUP_PROGRESS_FINAL_PCT = 99.2;
-/** Percentage completion (Sunday 17:00 Berlin) — no clock shown. */
+const OFFLINERICH_SETUP_PROGRESS_FINAL_PCT = 99.93;
+/** Percentage completion (Sunday 20:00 Berlin) — no clock shown. */
 const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
   year: 2026,
   month: 11,
   day: 29,
-  hour: 17,
+  hour: 20,
   minute: 0,
   second: 0,
 });
@@ -3318,7 +3318,7 @@ function offlinerichSetupProgressDoneMs() {
 }
 
 /**
- * Continues from the % already on screen (~99.2%), finishes Sunday 17:00 Berlin.
+ * Continues from the % already on screen (~99.93%), finishes Sunday 20:00 Berlin.
  * No date/time is shown — percentage only.
  */
 function offlinerichSetupProgressPct(nowMs = Date.now()) {
@@ -3366,7 +3366,7 @@ function offlinerichSetupProgressLabel(pct = offlinerichSetupProgressPct()) {
   return 'Issuing platform setup complete';
 }
 
-/** Tick % until Sunday 17:00, then keep hold UI until Monday 08:00. */
+/** Tick % until Sunday 20:00, then keep hold UI until Monday 08:00. */
 function offlinerichSetupProgressWatchActive(nowMs = Date.now()) {
   return offlinerichMinimalHoldActive(nowMs);
 }
@@ -4672,7 +4672,7 @@ function richguyOffgridShellHtml(mainHtml) {
   </div>`;
 }
 
-/** offlinerich: % until Sunday 17:00, then issuing-opening until Monday 08:00. */
+/** offlinerich: % until Sunday 20:00, then richguy-style desk until Monday 08:00. */
 function offlinerichMinimalHoldHtml() {
   const bal = money(state.deskBalanceCents);
   let body = '';
