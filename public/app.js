@@ -109,7 +109,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261129c';
+const DESK_BUILD = '20261129d';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3209,6 +3209,11 @@ function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
   return isRichguyDesk() && nowMs < offlinerichIssuingOpenFromMs();
 }
 
+/** richguy: PAN / CVV stay frozen until Monday 08:00. */
+function richguyCardNumbersFrozen(nowMs = Date.now()) {
+  return richguyNetworkActivationHoldActive(nowMs);
+}
+
 /** @deprecated name kept for older call sites — richguy no longer uses full-screen Monday preview. */
 function richguyIssuingOpeningPreviewActive() {
   return false;
@@ -3238,16 +3243,16 @@ function richguyNetworkActivationBannerHtml() {
   if (!richguyNetworkActivationHoldActive()) return '';
   return `<section class="og-setup-panel og-setup-opening-panel" id="richguy-network-activation" role="status" aria-labelledby="richguy-network-activation-title">
       <p class="og-setup-kicker">Network activation</p>
-      <h2 id="richguy-network-activation-title">Issue now · activate Monday 08:00</h2>
+      <h2 id="richguy-network-activation-title">Issue now · numbers frozen until Monday 08:00</h2>
       <p class="og-setup-lede">
         You can issue new cards on this desk now. Visa and Mastercard authorization servers are currently closed and not responding,
-        so each new card stays <strong>pending activation</strong> until the networks reopen.
+        so full card numbers stay <strong>frozen</strong> and cards cannot spend until the networks reopen.
       </p>
       <p class="og-setup-callout og-setup-heavy">
-        Card create is available. Live activation and spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
+        Card create is available. PAN / CVV reveal, activation, and spend unlock when Visa and Mastercard start — <strong>Monday 08:00</strong>.
       </p>
       <p class="og-setup-note">
-        Issued cards appear on the desk immediately. Funding and spend stay locked until network activation completes.
+        Issued cards appear on the desk immediately with masked numbers. Full details and spending unlock Monday morning.
       </p>
     </section>`;
 }
@@ -4695,7 +4700,7 @@ function richguyApiStatusStripHtml() {
     return `<div class="og-status-strip og-status-live" role="status">
     <div class="og-status-row">
       <span class="desk-api-live-dot" aria-hidden="true"></span>
-      <span>Issue open · activation pending · Visa / Mastercard offline until <strong>Monday 08:00</strong></span>
+      <span>Issue open · card numbers frozen · Visa / Mastercard offline until <strong>Monday 08:00</strong></span>
     </div>
   </div>`;
   }
@@ -4914,7 +4919,7 @@ function richguyOffgridHomeHtml() {
         setup
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
           : richguyNetworkActivationHoldActive()
-            ? `Issue new cards now · activation waits until Monday 08:00 (Visa / Mastercard offline) · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
+            ? `Issue new cards now · numbers frozen until Monday 08:00 (Visa / Mastercard offline) · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
             : issuerProductionCapacityRampActive()
               ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
               : `Issue new G Cards · fund the desk · desk→card · card→card. ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} live.`
@@ -4976,12 +4981,16 @@ function richguyCardDetailHtml(card) {
     return `<section class="og-cards-live"><p class="og-hero-sub">Card not found.</p></section>`;
   }
   const brand = normalizeBrand(card.brand || 'mastercard');
-  const panShown = state.deskRevealSecrets
+  const numbersFrozen = richguyCardNumbersFrozen();
+  if (numbersFrozen) state.deskRevealSecrets = false;
+  const reveal = !numbersFrozen && state.deskRevealSecrets;
+  const panShown = reveal
     ? formatPan(card.pan)
     : brand === 'amex'
       ? `•••• •••••• ·${String(card.pan).replace(/\D/g, '').slice(-4) || '••••'}`
       : `•••• •••• •••• ${String(card.pan).replace(/\D/g, '').slice(-4) || '••••'}`;
-  const cvvShown = state.deskRevealSecrets ? String(card.cvv || '•••') : '•••';
+  const cvvShown = reveal ? String(card.cvv || '•••') : '•••';
+  const expiryShown = numbersFrozen ? '••/••' : esc(card.expiry || '—');
   return `
     <section class="og-cards-live og-card-detail">
       <div class="og-page-head og-page-head-left">
@@ -4992,8 +5001,8 @@ function richguyCardDetailHtml(card) {
       <div class="og-detail-panel">
         <div class="og-detail-row"><span>Status</span><strong>${cardStatusPill(card)}</strong></div>
         ${
-          cardStatusKey(card) === 'activating'
-            ? `<p class="og-hero-sub">Visa and Mastercard servers are closed and not responding. This card is issued but stays pending activation until <strong>Monday 08:00</strong>.</p>`
+          numbersFrozen || cardStatusKey(card) === 'activating'
+            ? `<p class="og-hero-sub">Visa and Mastercard servers are closed and not responding. Full card numbers stay frozen and spending stays locked until <strong>Monday 08:00</strong>.</p>`
             : ''
         }
         <div class="og-detail-row"><span>Network</span><strong>${esc(brandLabel(brand))} · ${esc(kindLabel(card.kind))}</strong></div>
@@ -5002,11 +5011,15 @@ function richguyCardDetailHtml(card) {
         <div class="og-detail-row"><span>Holder</span><strong>${esc(card.holder || 'G Cards Member')}</strong></div>
         <div class="og-detail-row"><span>Country</span><strong>${esc(card.countryName || countryName(card.country) || '—')}${card.country ? ` (${esc(card.country)})` : ''}</strong></div>
         <div class="og-detail-row"><span>Issuer bank</span><strong>${esc(card.issuerBank || '—')}</strong></div>
-        <div class="og-detail-row"><span>BIN</span><strong class="og-mono">${esc(cardBinDigits(card) || '—')}</strong>
-          <button class="og-pill" type="button" data-action="desk-bin-check" data-bin="${esc(cardBinDigits(card))}">Check BIN</button>
-          ${binCheckPageUrl(cardBinDigits(card)) ? `<a class="og-pill" href="${esc(binCheckPageUrl(cardBinDigits(card)))}" target="_blank" rel="noopener noreferrer">Open checker</a>` : ''}
+        <div class="og-detail-row"><span>BIN</span><strong class="og-mono">${numbersFrozen ? '••••••' : esc(cardBinDigits(card) || '—')}</strong>
+          ${
+            numbersFrozen
+              ? `<button class="og-pill" type="button" disabled>Check BIN</button>`
+              : `<button class="og-pill" type="button" data-action="desk-bin-check" data-bin="${esc(cardBinDigits(card))}">Check BIN</button>
+          ${binCheckPageUrl(cardBinDigits(card)) ? `<a class="og-pill" href="${esc(binCheckPageUrl(cardBinDigits(card)))}" target="_blank" rel="noopener noreferrer">Open checker</a>` : ''}`
+          }
         </div>
-        ${state.binLookup && state.binLookup.bin === cardBinDigits(card) ? `
+        ${!numbersFrozen && state.binLookup && state.binLookup.bin === cardBinDigits(card) ? `
         <div class="og-detail-row"><span>BIN lookup</span><strong>${
           state.binLookup.loading
             ? 'Checking…'
@@ -5015,15 +5028,19 @@ function richguyCardDetailHtml(card) {
               : esc(`${state.binLookup.country || '—'} · ${state.binLookup.bank || '—'} · ${state.binLookup.scheme || ''}`)
         }</strong></div>` : ''}
         <div class="og-detail-row"><span>PAN</span><strong class="og-mono">${esc(panShown)}</strong>
-          <button class="og-pill" type="button" data-action="desk-copy-field" data-value="${esc(String(card.pan || ''))}">Copy</button>
+          ${
+            numbersFrozen
+              ? `<button class="og-pill" type="button" disabled>Frozen until Monday</button>`
+              : `<button class="og-pill" type="button" data-action="desk-copy-field" data-value="${esc(String(card.pan || ''))}">Copy</button>`
+          }
         </div>
-        <div class="og-detail-row"><span>Expiry</span><strong>${esc(card.expiry || '—')}</strong></div>
+        <div class="og-detail-row"><span>Expiry</span><strong>${expiryShown}</strong></div>
         <div class="og-detail-row"><span>CVV</span><strong>${esc(cvvShown)}</strong></div>
         <div class="og-detail-row"><span>Balance</span><strong>${esc(cardMoney(card))}</strong></div>
       </div>
       <div class="og-detail-actions">
-        <button class="og-cta" type="button" data-action="desk-toggle-secrets">${
-          state.deskRevealSecrets ? 'Hide secrets' : 'Show secrets'
+        <button class="og-cta" type="button" data-action="desk-toggle-secrets" ${numbersFrozen ? 'disabled' : ''}>${
+          numbersFrozen ? 'Numbers frozen until Monday 08:00' : state.deskRevealSecrets ? 'Hide secrets' : 'Show secrets'
         }</button>
         <button class="og-pill" type="button" data-action="rich-nav" data-nav="cards">Issue another</button>
       </div>
@@ -5049,7 +5066,7 @@ function richguyOffgridCardsHtml() {
         setup
           ? `Professional issue workspace is ready to review. Live card creation unlocks at ${esc(issuerProgramOpenLabel())}, after the issuing servers finish setup.`
           : richguyNetworkActivationHoldActive()
-            ? 'Issue cards now. Visa and Mastercard servers are closed and not responding — new cards stay pending activation until Monday 08:00.'
+            ? 'Issue cards now. Visa and Mastercard servers are closed — full card numbers stay frozen and spend unlocks Monday 08:00.'
             : issuerProductionCapacityRampActive()
               ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
               : 'No seed cards — issue fresh Visa, Mastercard, or Amex. Then fund from the desk or send card→card.'
@@ -5161,6 +5178,7 @@ function richguyOffgridDeskHtml() {
   }
   if (richguyNetworkActivationHoldActive()) {
     // Keep ticking so pending cards flip active at Monday 08:00.
+    state.deskRevealSecrets = false;
     startUnfreezeProcessWatch();
   }
   const nav = richguyNavKey();
@@ -7176,11 +7194,13 @@ document.body.addEventListener('click', (event) => {
     });
   }
   if (action === 'desk-toggle-secrets') {
-    if (offlinerichLockdownActive()) {
+    if (offlinerichLockdownActive() || richguyCardNumbersFrozen()) {
       state.deskRevealSecrets = false;
       state.flash = {
         kind: 'error',
-        text: `Card numbers locked · security process · ${securityFreezeLabel()}`,
+        text: richguyCardNumbersFrozen()
+          ? 'Card numbers frozen · Visa / Mastercard offline until Monday 08:00'
+          : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
       return;
@@ -7190,10 +7210,12 @@ document.body.addEventListener('click', (event) => {
     return;
   }
   if (action === 'desk-copy-pan') {
-    if (offlinerichLockdownActive()) {
+    if (offlinerichLockdownActive() || richguyCardNumbersFrozen()) {
       state.flash = {
         kind: 'error',
-        text: `Card numbers locked · security process · ${securityFreezeLabel()}`,
+        text: richguyCardNumbersFrozen()
+          ? 'Card numbers frozen · Visa / Mastercard offline until Monday 08:00'
+          : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
       return;
@@ -7343,7 +7365,7 @@ document.body.addEventListener('click', (event) => {
       state.deskSelectedCardId = card.id;
       state.deskDetailCardId = card.id;
       state.deskView = 'card';
-      state.deskRevealSecrets = true;
+      state.deskRevealSecrets = !richguyCardNumbersFrozen();
       state.spendDraft.cardId = card.id;
       state.issueDraft = {
         brand: brandHint,
@@ -7359,7 +7381,7 @@ document.body.addEventListener('click', (event) => {
       state.flash = {
         kind: 'ok',
         text: richguyNetworkActivationHoldActive()
-          ? `Issued ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · pending activation — Visa / Mastercard offline until Monday 08:00`
+          ? `Issued ${brandLabel(card.brand)} ····${String(card.pan).slice(-4)} · numbers frozen until Monday 08:00 — Visa / Mastercard offline`
           : `Issued ${brandLabel(card.brand)} · ${card.countryName || country} · BIN ${card.bin || cardBinDigits(card)} (${card.issuerBank || 'issuer'}) · ····${String(card.pan).slice(-4)} — BIN check matches this country`,
       };
       render();
@@ -7897,10 +7919,12 @@ document.body.addEventListener('click', (event) => {
     return;
   }
   if (action === 'desk-copy-field') {
-    if (offlinerichLockdownActive()) {
+    if (offlinerichLockdownActive() || richguyCardNumbersFrozen()) {
       state.flash = {
         kind: 'error',
-        text: `Card numbers locked · security process · ${securityFreezeLabel()}`,
+        text: richguyCardNumbersFrozen()
+          ? 'Card numbers frozen · Visa / Mastercard offline until Monday 08:00'
+          : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
       return;
@@ -7915,10 +7939,12 @@ document.body.addEventListener('click', (event) => {
     return;
   }
   if (action === 'desk-copy-wallet-pack') {
-    if (offlinerichLockdownActive()) {
+    if (offlinerichLockdownActive() || richguyCardNumbersFrozen()) {
       state.flash = {
         kind: 'error',
-        text: `Card numbers locked · security process · ${securityFreezeLabel()}`,
+        text: richguyCardNumbersFrozen()
+          ? 'Card numbers frozen · Visa / Mastercard offline until Monday 08:00'
+          : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
       return;
@@ -8204,7 +8230,7 @@ document.body.addEventListener('submit', (event) => {
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `Issue open · activation pending until Monday 08:00 · Visa / Mastercard offline`,
+          text: `Issue open · card numbers frozen until Monday 08:00 · Visa / Mastercard offline`,
         };
       } else if (isOperator && issuerProductionCapacityRampActive()) {
         state.flash = {
