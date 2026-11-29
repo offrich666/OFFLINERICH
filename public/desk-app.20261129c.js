@@ -8286,7 +8286,11 @@ document.body.addEventListener('submit', (event) => {
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter an amount greater than zero.');
       const deskEurCents = Math.round(amount * 100);
       if (cardStatusKey(card) !== 'active' && !cardIsOperable(card)) {
-        throw new Error('Card is not operable. Pick an active card.');
+        throw new Error(
+          cardStatusKey(card) === 'activating'
+            ? 'Card is pending activation — Visa / Mastercard offline until Monday 08:00.'
+            : 'Card is not operable. Pick an active card.',
+        );
       }
       if (state.deskBalanceCents < deskEurCents) {
         throw new Error(`Desk wallet is only ${money(state.deskBalanceCents)}. Add money first.`);
