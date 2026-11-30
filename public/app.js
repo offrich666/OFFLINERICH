@@ -221,22 +221,22 @@ const OFFLINERICH_SETUP_PROGRESS_EXTEND_ANCHOR = Object.freeze({
   second: 0,
 });
 const OFFLINERICH_SETUP_PROGRESS_EXTEND_PCT = 92.9;
-/** Continue from ~99.99% already on screen — do not jump; % finishes Monday 06:00. */
+/** Continue from ~99.99% already on screen — do not jump; % finishes Monday 10:00. */
 const OFFLINERICH_SETUP_PROGRESS_FINAL_ANCHOR = Object.freeze({
-  year: 2026,
-  month: 11,
-  day: 29,
-  hour: 23,
-  minute: 4,
-  second: 0,
-});
-const OFFLINERICH_SETUP_PROGRESS_FINAL_PCT = 99.99;
-/** Percentage completion (Monday 06:00 Berlin) — no clock shown. */
-const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
   year: 2026,
   month: 11,
   day: 30,
   hour: 6,
+  minute: 24,
+  second: 0,
+});
+const OFFLINERICH_SETUP_PROGRESS_FINAL_PCT = 99.99;
+/** Percentage completion (Monday 10:00 Berlin) — no clock shown. */
+const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
+  year: 2026,
+  month: 11,
+  day: 30,
+  hour: 10,
   minute: 0,
   second: 0,
 });
@@ -3326,7 +3326,7 @@ function offlinerichSetupProgressDoneMs() {
 }
 
 /**
- * Continues from the % already on screen (~99.99%), finishes Monday 06:00 Berlin.
+ * Continues from the % already on screen (~99.99%), finishes Monday 10:00 Berlin.
  * No date/time is shown — percentage only.
  */
 function offlinerichSetupProgressPct(nowMs = Date.now()) {
@@ -3374,7 +3374,7 @@ function offlinerichSetupProgressLabel(pct = offlinerichSetupProgressPct()) {
   return 'Issuing platform setup complete';
 }
 
-/** Tick % until Monday 06:00, then richguy-style desk until Monday 15:00. */
+/** Tick % until Monday 10:00, then richguy-style desk until Monday 15:00. */
 function offlinerichSetupProgressWatchActive(nowMs = Date.now()) {
   return offlinerichMinimalHoldActive(nowMs);
 }
@@ -4743,7 +4743,7 @@ function richguyOffgridShellHtml(mainHtml) {
   </div>`;
 }
 
-/** offlinerich: % until Monday 06:00, then create/fund desk until Monday 15:00. */
+/** offlinerich: % until Monday 10:00, then create/fund desk until Monday 15:00. */
 function offlinerichMinimalHoldHtml() {
   const bal = money(state.deskBalanceCents);
   let body = '';
@@ -5362,7 +5362,7 @@ function richguyOffgridDeskHtml() {
   if (offlinerichMinimalHoldActive()) {
     state.richNav = 'home';
     state.deskDetailCardId = '';
-    // Keep the % panel live until Monday 06:00.
+    // Keep the % panel live until Monday 10:00.
     startUnfreezeProcessWatch();
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
   }
