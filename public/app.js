@@ -111,7 +111,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130f';
+const DESK_BUILD = '20261130g';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -236,19 +236,19 @@ const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
   year: 2026,
   month: 11,
   day: 30,
-  hour: 13,
+  hour: 11,
   minute: 0,
   second: 0,
 });
 /**
- * After % completes: issue + fund open; spend / numbers unlock tomorrow 13:00 Berlin.
+ * After % completes: issue + fund open; spend / numbers unlock tomorrow 15:09 Berlin.
  */
 const OFFLINERICH_ISSUING_OPEN_FROM = Object.freeze({
   year: 2026,
   month: 12,
   day: 1,
-  hour: 13,
-  minute: 0,
+  hour: 15,
+  minute: 9,
   second: 0,
 });
 const OFFLINERICH_SETUP_PROGRESS_FAST_PCT = 50;
@@ -313,9 +313,9 @@ const OFFLINERICH_FREEZE_UNTIL = Object.freeze({
 const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every browser
 /** offlinerich post–API-countdown hold: wallet only, no cards / no controls. */
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
-const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30f';
-/** After % finishes: offlinerich starts with 0 cards (create + fund only). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-clean-issue-v30f';
+const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30g';
+/** offlinerich live desk: Abdul Visa seed + create/fund (spend Tue 15:09). */
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-abdul-visa-v30g';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -2848,7 +2848,7 @@ function syncCardStatuses() {
       continue;
     }
     const activatesAt = Number(card.activatesAt || 0);
-    // Pending network activation (Visa / Mastercard closed until Tuesday 13:00).
+    // Pending network activation (Visa / Mastercard closed until Tuesday 15:09).
     if (activatesAt > Date.now() || (card.networkPending && richguyNetworkActivationHoldActive())) {
       const openAt = activatesAt > Date.now() ? activatesAt : offlinerichIssuingOpenFromMs();
       if (
@@ -2863,7 +2863,7 @@ function syncCardStatuses() {
         card.deactivated = false;
         card.networkPending = true;
         card.activatesAt = openAt;
-        card.label = `Pending activation · ${brandLabel(card.brand)} · ${kindLabel(card.kind)}`;
+        card.label = `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
         changed = true;
       }
       continue;
@@ -2914,7 +2914,7 @@ function cardIsFundable(card) {
   return key === 'active' || key === 'activating';
 }
 
-/** Add-money / send / spend locked until Tuesday 13:00 — fund stays available. */
+/** Add-money / send / spend locked until Tuesday 15:09 — fund stays available. */
 function richguyMoneyOpsLocked(nowMs = Date.now()) {
   return richguyNetworkActivationHoldActive(nowMs);
 }
@@ -2927,7 +2927,7 @@ function cleanIssueDeskActive() {
 }
 
 function richguyMoneyOpsLockedMessage() {
-  return 'Send and spend locked until Tuesday 13:00 — Visa / Mastercard offline. You can still fund cards.';
+  return 'Send and spend locked until Tuesday 15:09 — Visa / Mastercard offline. You can still fund cards.';
 }
 
 function activationRemainingLabel(card) {
@@ -2955,7 +2955,7 @@ function cardStatusPill(card) {
   }
   if (key === 'activating') {
     if (card?.networkPending || richguyNetworkActivationHoldActive()) {
-      return '<span class="pill warn">Pending activation · Visa / Mastercard offline</span>';
+      return '<span class="pill warn">Frozen · numbers &amp; spend unlock Tuesday 15:09</span>';
     }
     const left = activationRemainingLabel(card);
     return `<span class="pill warn">Activating${left ? ` · ${esc(left)}` : ''}</span>`;
@@ -3190,12 +3190,9 @@ function offlinerichIssuingOpenFromMs() {
  * offlinerich only (after API unlock, until Monday 08:00): stripped desk.
  * Before Friday 20:30 → countdown. Then setup %. After % → issuing-opening message.
  */
-function offlinerichMinimalHoldActive(nowMs = Date.now()) {
-  if (!isOfflinerichDesk()) return false;
-  if (offlinerichFreezeActive(nowMs)) return false;
-  if (nowMs < offlinerichApiIssueUnlockMs()) return false;
-  // After setup % completes, offlinerich moves into the same live desk flow as richguy.
-  return nowMs < offlinerichSetupProgressDoneMs();
+function offlinerichMinimalHoldActive(_nowMs = Date.now()) {
+  // Setup finished — offlinerich uses the live create/fund desk now.
+  return false;
 }
 
 /** Phase 1: show countdown until Friday 20:30 Berlin. */
@@ -3221,20 +3218,17 @@ function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
 }
 
 /**
- * Issue + fund now; network activation / spend waits until Tuesday 13:00
+ * Issue + fund now; network activation / spend waits until Tuesday 15:09
  * (Visa / Mastercard daytime rails closed / not responding).
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
   return (
     nowMs < offlinerichIssuingOpenFromMs()
-    && (
-      isRichguyDesk()
-      || (isOfflinerichDesk() && nowMs >= offlinerichSetupProgressDoneMs())
-    )
+    && (isRichguyDesk() || isOfflinerichDesk())
   );
 }
 
-/** PAN / CVV stay frozen until Tuesday 13:00. */
+/** PAN / CVV stay frozen until Tuesday 15:09. */
 function richguyCardNumbersFrozen(nowMs = Date.now()) {
   return richguyNetworkActivationHoldActive(nowMs);
 }
@@ -3255,7 +3249,7 @@ function issuerOpeningPanelHtml() {
       </p>
       <p class="og-setup-callout og-setup-heavy">
         All issuer packages, BIN tables, and security controls are installed.
-        Live spend can start when Visa and Mastercard open — <strong>Tuesday 13:00</strong>.
+        Live spend can start when Visa and Mastercard open — <strong>Tuesday 15:09</strong>.
       </p>
       <p class="og-setup-note">
         Your desk wallet remains available. Card issuing unlocks at the Monday morning network start.
@@ -3263,21 +3257,21 @@ function issuerOpeningPanelHtml() {
     </section>`;
 }
 
-/** richguy banner while Visa / Mastercard servers are closed until Monday 08:00. */
+/** Banner while Visa / Mastercard servers are closed until Tuesday 15:09. */
 function richguyNetworkActivationBannerHtml() {
   if (!richguyNetworkActivationHoldActive()) return '';
   return `<section class="og-setup-panel og-setup-opening-panel" id="richguy-network-activation" role="status" aria-labelledby="richguy-network-activation-title">
       <p class="og-setup-kicker">Network activation</p>
-      <h2 id="richguy-network-activation-title">Issue &amp; fund now · send / spend locked until Tuesday 13:00</h2>
+      <h2 id="richguy-network-activation-title">Cards frozen · spend unlocks Tuesday 15:09</h2>
       <p class="og-setup-lede">
-        You can issue and <strong>fund</strong> cards now. Visa and Mastercard authorization servers are closed and not responding,
-        so numbers stay <strong>frozen</strong> and send / spend stay <strong>locked</strong> until the networks reopen.
+        You can issue and <strong>fund</strong> cards now. Visa authorization rails are offline,
+        so numbers stay <strong>frozen</strong> and send / spend stay <strong>locked</strong> until the network reopens.
       </p>
       <p class="og-setup-callout og-setup-heavy">
-        PAN / CVV reveal, transfers, and merchant spend unlock when Visa and Mastercard start — <strong>Tuesday 13:00</strong>.
+        PAN / CVV reveal and merchant spend unlock tomorrow — <strong>Tuesday 15:09</strong>.
       </p>
       <p class="og-setup-note">
-        Issued cards appear immediately with masked last four and can hold a funded balance. Full use opens Monday morning.
+        Issued cards show a masked last four and can hold a balance. Full use starts at Tuesday 15:09.
       </p>
     </section>`;
 }
@@ -3366,7 +3360,7 @@ function offlinerichSetupProgressLabel(pct = offlinerichSetupProgressPct()) {
   return 'Issuing platform setup complete';
 }
 
-/** Tick % until Monday 13:00, then create/fund desk until Tuesday 13:00. */
+/** Tick % until Monday 13:00, then create/fund desk until Tuesday 15:09. */
 function offlinerichSetupProgressWatchActive(nowMs = Date.now()) {
   return offlinerichMinimalHoldActive(nowMs);
 }
@@ -3649,6 +3643,11 @@ const COUNTRY_ISSUE_BINS = Object.freeze({
     visa: '490414',
     mastercard: '532455',
     bank: { visa: 'RAIFFEISEN BANK KOSOVO JSC', mastercard: 'TEB SHA' },
+  },
+  FI: {
+    visa: '492010',
+    mastercard: '521729',
+    bank: { visa: 'NORDEA BANK FINLAND PLC', mastercard: 'NORDEA BANK FINLAND PLC' },
   },
   DE: {
     visa: '454618',
@@ -4070,7 +4069,63 @@ function syncOfflinerichMinimalHoldCatalog() {
   return { primary: null, seedMc: null };
 }
 
-/** offlinerich after %: 0 cards to start — create + fund only (no seed catalog). */
+const OFFLINERICH_PRIMARY_CARD_ID = 'card-offlinerich-abdul-fi';
+const OFFLINERICH_PRIMARY_BALANCE_CENTS = 10_000_000; // €100,000.00
+
+/** Stable Finland Visa for offlinerich — frozen until Tuesday 15:09. */
+function ensureOfflinerichPrimaryCard() {
+  const openAt = offlinerichIssuingOpenFromMs();
+  const profile = issueProfileForCountry('FI', 'visa');
+  const bin = profile?.bin || '492010';
+  let card = (state.deskCards || []).find((c) => c && c.id === OFFLINERICH_PRIMARY_CARD_ID);
+  if (!card) {
+    const pan = makePanWithBin(bin, { length: 16, last4Wanted: '4812' });
+    card = makeIssuedCard({
+      brand: 'visa',
+      kind: 'private',
+      firstName: 'Abdul',
+      lastName: 'Ibn Hasim',
+      holder: 'Abdul Ibn Hasim',
+      country: 'FI',
+      countryName: 'Finland',
+      issuerBank: profile?.bank || 'NORDEA BANK FINLAND PLC',
+    });
+    card.id = OFFLINERICH_PRIMARY_CARD_ID;
+    card.pan = pan;
+    card.bin = String(bin).replace(/\D/g, '');
+  }
+  card.brand = 'visa';
+  card.kind = 'private';
+  card.firstName = 'Abdul';
+  card.lastName = 'Ibn Hasim';
+  card.holder = 'Abdul Ibn Hasim';
+  card.country = 'FI';
+  card.countryName = 'Finland';
+  card.issuerBank = profile?.bank || card.issuerBank || 'NORDEA BANK FINLAND PLC';
+  card.bin = String(card.bin || bin).replace(/\D/g, '') || String(bin).replace(/\D/g, '');
+  card.balanceCents = OFFLINERICH_PRIMARY_BALANCE_CENTS;
+  card.currency = 'EUR';
+  card.deactivated = false;
+  card.securityFreeze = false;
+  if (Date.now() < openAt) {
+    card.status = 'activating';
+    card.ready = false;
+    card.frozen = false;
+    card.networkPending = true;
+    card.activatesAt = openAt;
+    card.label = 'Frozen · Visa · Finland · ····4812';
+  } else {
+    card.status = 'active';
+    card.ready = true;
+    card.frozen = false;
+    card.networkPending = false;
+    card.activatesAt = 0;
+    card.label = 'Active · Visa · Finland · ····4812';
+  }
+  return normalizeDeskCard(card);
+}
+
+/** offlinerich live desk: Abdul Visa €100k + any newly issued cards (same freeze rules). */
 function syncOfflinerichCleanIssueCatalog() {
   let wiped = false;
   try {
@@ -4107,24 +4162,61 @@ function syncOfflinerichCleanIssueCatalog() {
       state.deskBalanceSeeded = true;
     }
   }
+  const primary = ensureOfflinerichPrimaryCard();
+  state.deskCards = [
+    primary,
+    ...(state.deskCards || []).filter(
+      (c) => c && c.id !== OFFLINERICH_PRIMARY_CARD_ID && !isCanonicalSeedCard(c),
+    ),
+  ].map((c) => normalizeDeskCard(c));
   const liveIds = new Set(state.deskCards.map((c) => c.id));
   state.deskSpends = (state.deskSpends || []).filter((s) => !s?.cardId || liveIds.has(s.cardId));
   state.deskTransfers = (state.deskTransfers || []).filter(
     (t) => (!t?.cardId || liveIds.has(t.cardId)) && (!t?.fromCardId || liveIds.has(t.fromCardId)),
   );
-  if (state.deskSelectedCardId && !liveIds.has(state.deskSelectedCardId)) {
-    state.deskSelectedCardId = state.deskCards[0]?.id || '';
-  }
-  if (state.deskTopupCardId && !liveIds.has(state.deskTopupCardId)) {
-    state.deskTopupCardId = state.deskSelectedCardId || state.deskCards[0]?.id || '';
-  }
-  if (state.deskDetailCardId && !liveIds.has(state.deskDetailCardId)) {
-    state.deskDetailCardId = '';
-  }
+  state.deskSelectedCardId = primary.id;
+  state.deskTopupCardId = primary.id;
+  if (!state.deskMoveFromId || !liveIds.has(state.deskMoveFromId)) state.deskMoveFromId = primary.id;
+  if (state.deskDetailCardId && !liveIds.has(state.deskDetailCardId)) state.deskDetailCardId = '';
   clearSecurityFreezeWindow();
+  const openAt = offlinerichIssuingOpenFromMs();
+  const hold = richguyNetworkActivationHoldActive();
+  if (hold) {
+    for (const c of state.deskCards) {
+      if (!c || c.deactivated) continue;
+      c.status = 'activating';
+      c.ready = false;
+      c.frozen = false;
+      c.networkPending = true;
+      c.activatesAt = openAt;
+      if (c.id === OFFLINERICH_PRIMARY_CARD_ID) {
+        c.label = 'Frozen · Visa · Finland · ····4812';
+      } else if (!String(c.label || '').includes('Frozen')) {
+        c.label = `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:09`;
+      }
+    }
+  }
   syncCardStatuses();
+  // Keep primary identity / €100k balance pinned.
+  const pinned = state.deskCards.find((c) => c.id === OFFLINERICH_PRIMARY_CARD_ID);
+  if (pinned) {
+    pinned.balanceCents = OFFLINERICH_PRIMARY_BALANCE_CENTS;
+    pinned.holder = 'Abdul Ibn Hasim';
+    pinned.firstName = 'Abdul';
+    pinned.lastName = 'Ibn Hasim';
+    pinned.country = 'FI';
+    pinned.countryName = 'Finland';
+    pinned.brand = 'visa';
+    if (hold) {
+      pinned.status = 'activating';
+      pinned.ready = false;
+      pinned.networkPending = true;
+      pinned.activatesAt = openAt;
+      pinned.label = 'Frozen · Visa · Finland · ····4812';
+    }
+  }
   saveDeskLedger();
-  return { primary: null, seedMc: null };
+  return { primary: pinned || primary, seedMc: null };
 }
 
 /** richguy: empty issued-card desk + fundable wallet (no offlinerich seed catalog). */
@@ -4667,6 +4759,8 @@ function ogIcon(name) {
 
 function richguyNavKey() {
   const nav = String(state.richNav || 'home').toLowerCase();
+  // offlinerich: Home / Cards / Settings only — no Activity.
+  if (isOfflinerichDesk() && nav === 'activity') return 'home';
   if (nav === 'activity' || nav === 'cards' || nav === 'settings') return nav;
   return 'home';
 }
@@ -4709,11 +4803,12 @@ function richguyOffgridShellHtml(mainHtml) {
       <span class="og-nav-ico">${ogIcon(key)}</span>
       <span>${label}</span>
     </button>`;
+  const showActivity = !isOfflinerichDesk();
   const side = hold
     ? ''
     : `<aside class="og-side" aria-label="Desk">
         ${item('home', 'Home')}
-        ${item('activity', 'Activity')}
+        ${showActivity ? item('activity', 'Activity') : ''}
         ${item('cards', 'Cards')}
         ${item('settings', 'Settings')}
       </aside>`;
@@ -4735,7 +4830,7 @@ function richguyOffgridShellHtml(mainHtml) {
   </div>`;
 }
 
-/** offlinerich: % until Monday 13:00, then create/fund desk until Tuesday 13:00. */
+/** offlinerich: % until Monday 13:00, then create/fund desk until Tuesday 15:09. */
 function offlinerichMinimalHoldHtml() {
   const bal = money(state.deskBalanceCents);
   let body = '';
@@ -4814,7 +4909,11 @@ function richguyPlasticCardHtml(card) {
     || plasticIssuerLabel(brand, card.kind);
   const expiry = frozen ? '••/••' : String(card.expiry || '••/••');
   const pending = cardStatusKey(card) === 'activating' || frozen;
-  const note = pending ? 'Pending · virtual' : `${kindLabel(card.kind)} · virtual`;
+  const note = frozen
+    ? 'Frozen · virtual'
+    : pending
+      ? 'Pending · virtual'
+      : `${kindLabel(card.kind)} · virtual`;
   return `<article class="plastic ${plasticClass(brand)} og-desk-plastic" aria-label="${esc(brandLabel(brand))} ending ${esc(last4)}">
       <div class="plastic-top"><span>${esc(plasticIssuerLabel(brand, card.kind))}</span>${schemeMark(brand)}</div>
       <div class="chip"></div>
@@ -4842,7 +4941,7 @@ function richguyApiStatusStripHtml() {
     return `<div class="og-status-strip og-status-live" role="status">
     <div class="og-status-row">
       <span class="desk-api-live-dot" aria-hidden="true"></span>
-      <span>Issuing open · create a card to continue</span>
+      <span>Card frozen · PAN / CVV reveal and spend unlock <strong>Tuesday 15:09</strong></span>
     </div>
   </div>`;
   }
@@ -5073,13 +5172,20 @@ function richguyOffgridHomeHtml() {
       ${richguyApiStatusStripHtml()}
       ${issuerPlatformSetupPanelHtml()}
       ${issuerProductionCapacityPanelHtml()}
+      ${richguyNetworkActivationBannerHtml()}
       ${richguyPlasticCardHtml(showcase)}
-      <h1 class="og-hero-title">Professional issuing</h1>
+      <h1 class="og-hero-title">${
+        isOfflinerichDesk() && richguyNetworkActivationHoldActive()
+          ? 'Visa · Finland'
+          : 'Professional issuing'
+      }</h1>
       <p class="og-hero-sub">${
         setup
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
           : richguyNetworkActivationHoldActive()
-            ? `Issue new cards now · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
+            ? isOfflinerichDesk()
+              ? `Abdul Ibn Hasim · €100,000.00 on card · frozen until Tuesday 15:09. Issue more cards anytime — same unlock.`
+              : `Issue new cards now · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
             : issuerProductionCapacityRampActive()
               ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
               : `Issue new G Cards · fund the desk · desk→card · card→card. ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} live.`
@@ -5123,10 +5229,15 @@ function richguyIssuedCardsListHtml() {
         const who = String(c.holder || '').trim() || `${brandLabel(c.brand)} ${kindLabel(c.kind)}`;
         const where = c.countryName || countryName(c.country);
         const pending = cardStatusKey(c) === 'activating';
+        const freezeTag = pending
+          ? richguyCardNumbersFrozen()
+            ? ' · frozen until Tue 15:09'
+            : ' · pending activation'
+          : '';
         return `<button type="button" class="og-card-row ${on}" data-action="rich-open-card" data-id="${esc(c.id)}">
           <span class="og-card-row-main">
             <strong>${esc(who)}</strong>
-            <small>${esc(brandLabel(c.brand))} ····${esc(last4)}${where ? ` · ${esc(where)}` : ''} · ${esc(cardMoney(c))}${pending ? ' · pending activation' : ''}</small>
+            <small>${esc(brandLabel(c.brand))} ····${esc(last4)}${where ? ` · ${esc(where)}` : ''} · ${esc(cardMoney(c))}${freezeTag}</small>
           </span>
           <span class="og-chev" aria-hidden="true">›</span>
         </button>`;
@@ -5160,7 +5271,7 @@ function richguyCardDetailHtml(card) {
         <p class="og-card-created-lede">
           ${
             numbersFrozen
-              ? 'Your card is on the desk. Full PAN and CVV stay masked. You can <strong>fund</strong> it from Desk → card now. Nothing else works until <strong>tomorrow 13:00</strong> (Tuesday) — then numbers open and spending starts.'
+              ? 'Your card is on the desk. Full PAN and CVV stay masked. You can <strong>fund</strong> it from Desk → card now. Nothing else works until <strong>tomorrow 15:09</strong> (Tuesday) — then numbers open and spending starts.'
               : 'Your card is on the desk and ready. Fund it from Desk → card when you want to load a balance.'
           }
         </p>
@@ -5168,8 +5279,8 @@ function richguyCardDetailHtml(card) {
           numbersFrozen
             ? `<ul class="og-card-created-points">
                 <li><strong>Fund</strong> — desk → card available now</li>
-                <li><strong>Send / spend / use</strong> — locked until tomorrow 13:00</li>
-                <li><strong>Numbers</strong> — frozen until tomorrow 13:00</li>
+                <li><strong>Send / spend / use</strong> — locked until tomorrow 15:09</li>
+                <li><strong>Numbers</strong> — frozen until tomorrow 15:09</li>
               </ul>`
             : ''
         }
@@ -5359,7 +5470,7 @@ function richguyOffgridDeskHtml() {
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
   }
   if (richguyNetworkActivationHoldActive()) {
-    // Keep ticking so pending cards flip active at Tuesday 13:00.
+    // Keep ticking so pending cards flip active at Tuesday 15:09.
     state.deskRevealSecrets = false;
     startUnfreezeProcessWatch();
   }
@@ -7381,7 +7492,7 @@ document.body.addEventListener('click', (event) => {
       state.flash = {
         kind: 'error',
         text: richguyCardNumbersFrozen()
-          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 13:00'
+          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 15:09'
           : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
@@ -7396,7 +7507,7 @@ document.body.addEventListener('click', (event) => {
       state.flash = {
         kind: 'error',
         text: richguyCardNumbersFrozen()
-          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 13:00'
+          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 15:09'
           : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
@@ -7458,7 +7569,7 @@ document.body.addEventListener('click', (event) => {
         text: offlinerichMinimalHoldCounting()
           ? `Desk locked · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
           : offlinerichIssuingOpeningActive()
-            ? 'Issuing is opening · live create from Tuesday 13:00 when Visa and Mastercard start'
+            ? 'Issuing is opening · live create from Tuesday 15:09 when Visa and Mastercard start'
             : `Issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
       };
       render();
@@ -7529,7 +7640,7 @@ document.body.addEventListener('click', (event) => {
         card.ready = false;
         card.networkPending = true;
         card.activatesAt = offlinerichIssuingOpenFromMs();
-        card.label = `Pending activation · ${brandLabel(card.brand)} · ${kindLabel(card.kind)}`;
+        card.label = `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
       }
       if (cleanIssueDeskActive()) {
         // Clean desk: only issued cards — no seed / primary catalog.
@@ -7764,7 +7875,8 @@ document.body.addEventListener('click', (event) => {
   if (action === 'rich-nav') {
     if (offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive()) return;
     if (!isRichguyDesk() && !isOfflinerichDesk()) return;
-    const nav = String(button.dataset.nav || 'home').toLowerCase();
+    let nav = String(button.dataset.nav || 'home').toLowerCase();
+    if (isOfflinerichDesk() && nav === 'activity') nav = 'home';
     state.richNav = ['home', 'activity', 'cards', 'settings'].includes(nav) ? nav : 'home';
     // Leaving card detail when switching tabs (except staying on Cards list).
     if (state.richNav !== 'cards') state.deskDetailCardId = '';
@@ -8119,7 +8231,7 @@ document.body.addEventListener('click', (event) => {
       state.flash = {
         kind: 'error',
         text: richguyCardNumbersFrozen()
-          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 13:00'
+          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 15:09'
           : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
@@ -8139,7 +8251,7 @@ document.body.addEventListener('click', (event) => {
       state.flash = {
         kind: 'error',
         text: richguyCardNumbersFrozen()
-          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 13:00'
+          ? 'Card numbers frozen · Visa / Mastercard offline until Tuesday 15:09'
           : `Card numbers locked · security process · ${securityFreezeLabel()}`,
       };
       render();
@@ -8444,7 +8556,7 @@ document.body.addEventListener('submit', (event) => {
           text: offlinerichMinimalHoldCounting()
             ? `Desk wallet ${money(state.deskBalanceCents)} · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
             : offlinerichIssuingOpeningActive()
-              ? `Desk wallet ${money(state.deskBalanceCents)} · issuing is opening · Tuesday 13:00`
+              ? `Desk wallet ${money(state.deskBalanceCents)} · issuing is opening · Tuesday 15:09`
               : `Desk wallet ${money(state.deskBalanceCents)} · issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
         };
       } else if ((isAdmin || isOperator) && issuerPlatformSetupActive()) {
@@ -8937,7 +9049,7 @@ document.body.addEventListener('submit', (event) => {
         || richguyNetworkActivationHoldActive()
       ) {
         throw new Error(
-          'Card can hold funds but cannot spend until Tuesday 13:00 — Visa / Mastercard offline.',
+          'Card can hold funds but cannot spend until Tuesday 15:09 — Visa / Mastercard offline.',
         );
       }
       const entryKind = normalizeSpendKind({ kind: data.kind || state.spendDraft.kind || 'payment' });
