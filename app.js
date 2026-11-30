@@ -111,7 +111,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261129d';
+const DESK_BUILD = '20261130e';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -221,22 +221,22 @@ const OFFLINERICH_SETUP_PROGRESS_EXTEND_ANCHOR = Object.freeze({
   second: 0,
 });
 const OFFLINERICH_SETUP_PROGRESS_EXTEND_PCT = 92.9;
-/** Continue from ~99.99% already on screen — do not jump; % finishes Monday 12:00. */
+/** Continue from ~99.99% already on screen — do not jump; % finishes Monday 13:00. */
 const OFFLINERICH_SETUP_PROGRESS_FINAL_ANCHOR = Object.freeze({
   year: 2026,
   month: 11,
   day: 30,
   hour: 10,
-  minute: 12,
+  minute: 14,
   second: 0,
 });
 const OFFLINERICH_SETUP_PROGRESS_FINAL_PCT = 99.99;
-/** Percentage completion (Monday 12:00 Berlin) — no clock shown. */
+/** Percentage completion (Monday 13:00 Berlin) — no clock shown. */
 const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
   year: 2026,
   month: 11,
   day: 30,
-  hour: 12,
+  hour: 13,
   minute: 0,
   second: 0,
 });
@@ -313,9 +313,9 @@ const OFFLINERICH_FREEZE_UNTIL = Object.freeze({
 const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every browser
 /** offlinerich post–API-countdown hold: wallet only, no cards / no controls. */
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
-const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30b';
+const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30e';
 /** After % finishes: offlinerich starts with 0 cards (create + fund only). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-clean-issue-v30b';
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-clean-issue-v30e';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -1619,21 +1619,13 @@ function enforceDeskBuildStamp() {
     const htmlBuild = meta?.getAttribute('content') || document.body?.dataset?.deskBuild || '';
     const u = new URL(location.href);
     const urlBuild = String(u.searchParams.get('v') || '');
-    // Force every desk entry URL onto the current build (not only one bookmarked ?v=).
-    if (urlBuild !== DESK_BUILD) {
-      const key = `gcards-desk-build-url-${DESK_BUILD}`;
+    // Keep URL + HTML build stamp aligned with this JS bundle (fixes stale hard-refresh caches).
+    if (urlBuild !== DESK_BUILD || (htmlBuild && htmlBuild !== DESK_BUILD)) {
+      const key = `gcards-desk-build-force-${DESK_BUILD}`;
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
         u.searchParams.set('v', DESK_BUILD);
-        location.replace(u.toString());
-        return;
-      }
-    }
-    if (htmlBuild && htmlBuild !== DESK_BUILD) {
-      const key = `gcards-desk-stale-${DESK_BUILD}`;
-      if (!sessionStorage.getItem(key)) {
-        sessionStorage.setItem(key, '1');
-        u.searchParams.set('v', DESK_BUILD);
+        u.searchParams.set('b', DESK_BUILD);
         location.replace(u.toString());
       }
     }
@@ -3326,7 +3318,7 @@ function offlinerichSetupProgressDoneMs() {
 }
 
 /**
- * Continues from the % already on screen (~99.99%), finishes Monday 12:00 Berlin.
+ * Continues from the % already on screen (~99.99%), finishes Monday 13:00 Berlin.
  * No date/time is shown — percentage only.
  */
 function offlinerichSetupProgressPct(nowMs = Date.now()) {
@@ -3374,7 +3366,7 @@ function offlinerichSetupProgressLabel(pct = offlinerichSetupProgressPct()) {
   return 'Issuing platform setup complete';
 }
 
-/** Tick % until Monday 12:00, then richguy-style desk until Monday 15:00. */
+/** Tick % until Monday 13:00, then richguy-style desk until Monday 15:00. */
 function offlinerichSetupProgressWatchActive(nowMs = Date.now()) {
   return offlinerichMinimalHoldActive(nowMs);
 }
@@ -4743,7 +4735,7 @@ function richguyOffgridShellHtml(mainHtml) {
   </div>`;
 }
 
-/** offlinerich: % until Monday 12:00, then create/fund desk until Monday 15:00. */
+/** offlinerich: % until Monday 13:00, then create/fund desk until Monday 15:00. */
 function offlinerichMinimalHoldHtml() {
   const bal = money(state.deskBalanceCents);
   let body = '';
@@ -5362,7 +5354,7 @@ function richguyOffgridDeskHtml() {
   if (offlinerichMinimalHoldActive()) {
     state.richNav = 'home';
     state.deskDetailCardId = '';
-    // Keep the % panel live until Monday 12:00.
+    // Keep the % panel live until Monday 13:00.
     startUnfreezeProcessWatch();
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
   }
