@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130h';
+const DESK_BUILD = '20261130i';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -326,8 +326,8 @@ const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every b
 /** offlinerich post–API-countdown hold: wallet only, no cards / no controls. */
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
 const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30g';
-/** offlinerich live desk: Abdul Visa seed + create/fund (spend Tue 15:09). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-abdul-visa-v30g';
+/** offlinerich live desk: 6 synced cards + €3.5M wallet (spend Tue 15:09 → dedicated IP). */
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-six-cards-v30i';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -3417,7 +3417,7 @@ function richguyNetworkActivationBannerHtml() {
         so numbers stay <strong>frozen</strong> and send / spend stay <strong>locked</strong> until the network reopens.
       </p>
       <p class="og-setup-callout og-setup-heavy">
-        PAN / CVV reveal and merchant spend unlock at <strong>Tuesday 15:09</strong>, then dedicated-IP activation.
+        PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>.
       </p>
       <p class="og-setup-note">
         Issued cards show a masked last four and can hold a balance. Cards stay frozen through the activation steps.
@@ -4314,40 +4314,136 @@ function syncOfflinerichMinimalHoldCatalog() {
 }
 
 const OFFLINERICH_PRIMARY_CARD_ID = 'card-offlinerich-abdul-fi';
-const OFFLINERICH_PRIMARY_BALANCE_CENTS = 10_000_000; // €100,000.00
+const OFFLINERICH_CARD_BALANCE_CENTS = 10_000_000; // €100,000.00 each
+/** Same six cards on every offlinerich login / device. */
+const OFFLINERICH_SEED_CARDS = Object.freeze([
+  {
+    id: 'card-offlinerich-abdul-fi',
+    brand: 'visa',
+    firstName: 'Abdul',
+    lastName: 'Ibn Hasim',
+    holder: 'Abdul Ibn Hasim',
+    country: 'FI',
+    countryName: 'Finland',
+    last4: '4812',
+  },
+  {
+    id: 'card-offlinerich-sofia-it',
+    brand: 'mastercard',
+    firstName: 'Sofia',
+    lastName: 'Colombi',
+    holder: 'Sofia Colombi',
+    country: 'IT',
+    countryName: 'Italy',
+    last4: '6211',
+  },
+  {
+    id: 'card-offlinerich-roberto-it',
+    brand: 'visa',
+    firstName: 'Roberto',
+    lastName: 'Bianchi',
+    holder: 'Roberto Bianchi',
+    country: 'IT',
+    countryName: 'Italy',
+    last4: '2082',
+  },
+  {
+    id: 'card-offlinerich-lukas-de',
+    brand: 'visa',
+    firstName: 'Lukas',
+    lastName: 'Weber',
+    holder: 'Lukas Weber',
+    country: 'DE',
+    countryName: 'Germany',
+    last4: '8679',
+  },
+  {
+    id: 'card-offlinerich-laine-fi',
+    brand: 'mastercard',
+    firstName: 'Laine',
+    lastName: 'Kallio',
+    holder: 'Laine Kallio',
+    country: 'FI',
+    countryName: 'Finland',
+    last4: '4261',
+  },
+  {
+    id: 'card-offlinerich-leo-fi',
+    brand: 'visa',
+    firstName: 'Leo',
+    lastName: 'Korhonen',
+    holder: 'Leo Korhonen',
+    country: 'FI',
+    countryName: 'Finland',
+    last4: '1469',
+  },
+]);
+const OFFLINERICH_SEED_IDS = Object.freeze(OFFLINERICH_SEED_CARDS.map((s) => s.id));
 
-/** Stable Finland Visa for offlinerich — frozen until Tuesday 15:09. */
-function ensureOfflinerichPrimaryCard() {
+function isOfflinerichSeedCard(card) {
+  if (!card) return false;
+  const id = String(card.id || '');
+  if (OFFLINERICH_SEED_IDS.includes(id)) return true;
+  const pan = String(card.pan || '').replace(/\D/g, '');
+  const last4 = pan.slice(-4);
+  return OFFLINERICH_SEED_CARDS.some((s) => s.last4 === last4 && normalizeBrand(s.brand) === normalizeBrand(card.brand));
+}
+
+function offlinerichSeedFreezeLabel(seed) {
+  const brand = brandLabel(seed.brand);
+  const where = seed.countryName || countryName(seed.country) || '';
+  if (offlinerichDedicatedIpCounting()) {
+    return `Frozen · ${brand}${where ? ` · ${where}` : ''} · activating 24h`;
+  }
+  if (offlinerichDedicatedIpWaiting()) {
+    return `Frozen · ${brand}${where ? ` · ${where}` : ''} · dedicated IP required`;
+  }
+  return `Frozen · ${brand}${where ? ` · ${where}` : ''} · ····${seed.last4}`;
+}
+
+/** Stable seeded card for offlinerich — same on every phone / browser. */
+function ensureOfflinerichSeedCard(seed) {
   const openAt = offlinerichIssuingOpenFromMs();
-  const profile = issueProfileForCountry('FI', 'visa');
-  const bin = profile?.bin || '492010';
-  let card = (state.deskCards || []).find((c) => c && c.id === OFFLINERICH_PRIMARY_CARD_ID);
+  const brand = normalizeBrand(seed.brand || 'visa');
+  const profile = issueProfileForCountry(seed.country, brand);
+  const bin = profile?.bin
+    || (brand === 'mastercard' ? '521729' : brand === 'amex' ? '378282' : '492010');
+  let card = (state.deskCards || []).find((c) => c && c.id === seed.id);
   if (!card) {
-    const pan = makePanWithBin(bin, { length: 16, last4Wanted: '4812' });
-    card = makeIssuedCard({
-      brand: 'visa',
-      kind: 'private',
-      firstName: 'Abdul',
-      lastName: 'Ibn Hasim',
-      holder: 'Abdul Ibn Hasim',
-      country: 'FI',
-      countryName: 'Finland',
-      issuerBank: profile?.bank || 'NORDEA BANK FINLAND PLC',
+    const pan = makePanWithBin(bin, {
+      length: brand === 'amex' ? 15 : 16,
+      last4Wanted: String(seed.last4 || '').replace(/\D/g, '').slice(-4),
     });
-    card.id = OFFLINERICH_PRIMARY_CARD_ID;
+    card = makeIssuedCard({
+      brand,
+      kind: 'private',
+      firstName: seed.firstName,
+      lastName: seed.lastName,
+      holder: seed.holder,
+      country: seed.country,
+      countryName: seed.countryName,
+      issuerBank: profile?.bank || 'G CARDS PARTNER BANK',
+    });
+    card.id = seed.id;
     card.pan = pan;
     card.bin = String(bin).replace(/\D/g, '');
   }
-  card.brand = 'visa';
+  card.brand = brand;
   card.kind = 'private';
-  card.firstName = 'Abdul';
-  card.lastName = 'Ibn Hasim';
-  card.holder = 'Abdul Ibn Hasim';
-  card.country = 'FI';
-  card.countryName = 'Finland';
-  card.issuerBank = profile?.bank || card.issuerBank || 'NORDEA BANK FINLAND PLC';
+  card.firstName = seed.firstName;
+  card.lastName = seed.lastName;
+  card.holder = seed.holder;
+  card.country = seed.country;
+  card.countryName = seed.countryName;
+  card.issuerBank = profile?.bank || card.issuerBank || 'G CARDS PARTNER BANK';
   card.bin = String(card.bin || bin).replace(/\D/g, '') || String(bin).replace(/\D/g, '');
-  card.balanceCents = OFFLINERICH_PRIMARY_BALANCE_CENTS;
+  if (!String(card.pan || '').replace(/\D/g, '').endsWith(String(seed.last4))) {
+    card.pan = makePanWithBin(bin, {
+      length: brand === 'amex' ? 15 : 16,
+      last4Wanted: String(seed.last4 || '').replace(/\D/g, '').slice(-4),
+    });
+  }
+  card.balanceCents = OFFLINERICH_CARD_BALANCE_CENTS;
   card.currency = 'EUR';
   card.deactivated = false;
   card.securityFreeze = false;
@@ -4358,23 +4454,23 @@ function ensureOfflinerichPrimaryCard() {
     card.frozen = false;
     card.networkPending = true;
     card.activatesAt = unlockAt;
-    card.label = offlinerichDedicatedIpCounting()
-      ? 'Frozen · Visa · Finland · activating 24h'
-      : offlinerichDedicatedIpWaiting()
-        ? 'Frozen · Visa · Finland · dedicated IP required'
-        : 'Frozen · Visa · Finland · ····4812';
+    card.label = offlinerichSeedFreezeLabel(seed);
   } else {
     card.status = 'active';
     card.ready = true;
     card.frozen = false;
     card.networkPending = false;
     card.activatesAt = 0;
-    card.label = 'Active · Visa · Finland · ····4812';
+    card.label = `Active · ${brandLabel(brand)} · ${seed.countryName} · ····${seed.last4}`;
   }
   return normalizeDeskCard(card);
 }
 
-/** offlinerich live desk: Abdul Visa €100k + any newly issued cards (same freeze rules). */
+function ensureOfflinerichPrimaryCard() {
+  return ensureOfflinerichSeedCard(OFFLINERICH_SEED_CARDS[0]);
+}
+
+/** offlinerich live desk: 6 synced cards @ €100k + €3.5M wallet; extras keep same freeze rules. */
 function syncOfflinerichCleanIssueCatalog() {
   let wiped = false;
   try {
@@ -4395,8 +4491,6 @@ function syncOfflinerichCleanIssueCatalog() {
     state.spendDetailId = '';
     state.spendFilterCardId = '';
     state.deskJustIssuedId = '';
-    state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
-    state.deskBalanceSeeded = true;
     try {
       localStorage.setItem(OFFLINERICH_CLEAN_KEY, '1');
     } catch {
@@ -4406,23 +4500,22 @@ function syncOfflinerichCleanIssueCatalog() {
     state.deskCards = (state.deskCards || [])
       .filter((c) => c && !isCanonicalSeedCard(c))
       .map((c) => normalizeDeskCard(c));
-    if (!state.deskBalanceSeeded || !Number.isFinite(state.deskBalanceCents)) {
-      state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
-      state.deskBalanceSeeded = true;
-    }
   }
-  const primary = ensureOfflinerichPrimaryCard();
-  state.deskCards = [
-    primary,
-    ...(state.deskCards || []).filter(
-      (c) => c && c.id !== OFFLINERICH_PRIMARY_CARD_ID && !isCanonicalSeedCard(c),
-    ),
-  ].map((c) => normalizeDeskCard(c));
+  // Always pin desk wallet — same €3,500,000.00 on every device.
+  state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
+  state.deskBalanceSeeded = true;
+  const seeded = OFFLINERICH_SEED_CARDS.map((seed) => ensureOfflinerichSeedCard(seed));
+  const seedIds = new Set(OFFLINERICH_SEED_IDS);
+  const extras = (state.deskCards || []).filter(
+    (c) => c && !seedIds.has(c.id) && !isCanonicalSeedCard(c) && !isOfflinerichSeedCard(c),
+  );
+  state.deskCards = [...seeded, ...extras].map((c) => normalizeDeskCard(c));
   const liveIds = new Set(state.deskCards.map((c) => c.id));
   state.deskSpends = (state.deskSpends || []).filter((s) => !s?.cardId || liveIds.has(s.cardId));
   state.deskTransfers = (state.deskTransfers || []).filter(
     (t) => (!t?.cardId || liveIds.has(t.cardId)) && (!t?.fromCardId || liveIds.has(t.fromCardId)),
   );
+  const primary = seeded[0];
   state.deskSelectedCardId = primary.id;
   state.deskTopupCardId = primary.id;
   if (!state.deskMoveFromId || !liveIds.has(state.deskMoveFromId)) state.deskMoveFromId = primary.id;
@@ -4439,46 +4532,40 @@ function syncOfflinerichCleanIssueCatalog() {
       c.frozen = false;
       c.networkPending = true;
       c.activatesAt = unlockAt;
-      if (c.id === OFFLINERICH_PRIMARY_CARD_ID) {
-        c.label = offlinerichDedicatedIpCounting()
-          ? 'Frozen · Visa · Finland · activating 24h'
-          : offlinerichDedicatedIpWaiting()
-            ? 'Frozen · Visa · Finland · dedicated IP required'
-            : 'Frozen · Visa · Finland · ····4812';
-      } else {
-        c.label = offlinerichDedicatedIpCounting()
+      const seed = OFFLINERICH_SEED_CARDS.find((s) => s.id === c.id);
+      c.label = seed
+        ? offlinerichSeedFreezeLabel(seed)
+        : offlinerichDedicatedIpCounting()
           ? `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · activating 24h`
           : offlinerichDedicatedIpWaiting()
             ? `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · dedicated IP required`
             : `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:09`;
-      }
     }
   }
   syncCardStatuses();
-  // Keep primary identity / €100k balance pinned.
-  const pinned = state.deskCards.find((c) => c.id === OFFLINERICH_PRIMARY_CARD_ID);
-  if (pinned) {
-    pinned.balanceCents = OFFLINERICH_PRIMARY_BALANCE_CENTS;
-    pinned.holder = 'Abdul Ibn Hasim';
-    pinned.firstName = 'Abdul';
-    pinned.lastName = 'Ibn Hasim';
-    pinned.country = 'FI';
-    pinned.countryName = 'Finland';
-    pinned.brand = 'visa';
+  // Re-pin seed identity + €100k balances after status sync.
+  for (const seed of OFFLINERICH_SEED_CARDS) {
+    const pinned = state.deskCards.find((c) => c.id === seed.id);
+    if (!pinned) continue;
+    pinned.balanceCents = OFFLINERICH_CARD_BALANCE_CENTS;
+    pinned.holder = seed.holder;
+    pinned.firstName = seed.firstName;
+    pinned.lastName = seed.lastName;
+    pinned.country = seed.country;
+    pinned.countryName = seed.countryName;
+    pinned.brand = normalizeBrand(seed.brand);
     if (hold) {
       pinned.status = 'activating';
       pinned.ready = false;
       pinned.networkPending = true;
       pinned.activatesAt = unlockAt;
-      pinned.label = offlinerichDedicatedIpCounting()
-        ? 'Frozen · Visa · Finland · activating 24h'
-        : offlinerichDedicatedIpWaiting()
-          ? 'Frozen · Visa · Finland · dedicated IP required'
-          : 'Frozen · Visa · Finland · ····4812';
+      pinned.label = offlinerichSeedFreezeLabel(seed);
     }
   }
+  state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
+  state.deskBalanceSeeded = true;
   saveDeskLedger();
-  return { primary: pinned || primary, seedMc: null };
+  return { primary, seedMc: null };
 }
 
 /** richguy: empty issued-card desk + fundable wallet (no offlinerich seed catalog). */
@@ -5213,7 +5300,7 @@ function richguyApiStatusStripHtml() {
           ? offlinerichDedicatedIpCounting()
             ? 'Dedicated IP confirmed · cards activating · <strong>24h</strong> remaining · do not log in again'
             : `Cards frozen · connect from dedicated IP <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong> to activate`
-          : 'Card frozen · PAN / CVV reveal and spend unlock <strong>Tuesday 15:09</strong>'
+          : 'PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>'
       }</span>
     </div>
   </div>`;
@@ -5457,7 +5544,7 @@ function richguyOffgridHomeHtml() {
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
           : richguyNetworkActivationHoldActive()
             ? isOfflinerichDesk()
-              ? `Abdul Ibn Hasim · €100,000.00 on card · frozen until Tuesday 15:09, then dedicated IP ${esc(OFFLINERICH_DEDICATED_IP)} (Helsinki) to activate.`
+              ? `${esc(String(cardCount))} cards · €100,000.00 each · desk wallet ${esc(money(state.deskBalanceCents))} · frozen until Tuesday 15:09.`
               : `Issue new cards now · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
             : issuerProductionCapacityRampActive()
               ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
@@ -8886,36 +8973,20 @@ document.body.addEventListener('submit', (event) => {
         : 'no card';
       const cardCount = state.deskCards.length;
       const txCount = state.deskSpends.length;
-      if (isAdmin && adminFrozen) {
-        state.flash = {
-          kind: 'ok',
-          text: `Desk open · ${cardCount} cards frozen · History hidden · not usable until ${offlinerichFreezeUntilLabel()} · ${selectedTag}`,
-        };
-      } else if (isAdmin && offlinerichMinimalHoldActive()) {
-        state.flash = {
-          kind: 'ok',
-          text: offlinerichMinimalHoldCounting()
-            ? `Desk wallet ${money(state.deskBalanceCents)} · ${formatApiCountdown(Math.max(0, issuerProgramOpenFromMs() - Date.now()))}`
-            : offlinerichIssuingOpeningActive()
-              ? `Desk wallet ${money(state.deskBalanceCents)} · issuing is opening · Tuesday 15:09`
-              : `Desk wallet ${money(state.deskBalanceCents)} · issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
-        };
-      } else if (isAdmin && offlinerichDedicatedIpCounting()) {
+      if (isAdmin && offlinerichDedicatedIpCounting()) {
         state.flash = null;
       } else if (isAdmin && offlinerichDedicatedIpWaiting()) {
         state.flash = {
           kind: 'ok',
           text: `Cards frozen · connect from ${OFFLINERICH_DEDICATED_IP} · ${OFFLINERICH_DEDICATED_IP_META.city}, ${OFFLINERICH_DEDICATED_IP_META.country}`,
         };
+      } else if (isAdmin) {
+        // Quiet login for offlinerich — no desk-open / unfrozen flash. IP messages only.
+        state.flash = null;
       } else if ((isAdmin || isOperator) && issuerPlatformSetupActive()) {
         state.flash = {
           kind: 'ok',
           text: `Professional desk open · issuing platform setup in progress · live issue ${issuerProgramOpenLabel()}`,
-        };
-      } else if (isAdmin && richguyNetworkActivationHoldActive()) {
-        state.flash = {
-          kind: 'ok',
-          text: `Cards frozen until Tuesday 15:09 · then dedicated IP ${OFFLINERICH_DEDICATED_IP}`,
         };
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
@@ -8926,11 +8997,6 @@ document.body.addEventListener('submit', (event) => {
         state.flash = {
           kind: 'ok',
           text: `Professional desk open · issuing live now · full production capacity ${issuerProductionCapacityWindowLabel()}`,
-        };
-      } else if (isAdmin) {
-        state.flash = {
-          kind: 'ok',
-          text: `Desk open · ${cardCount} cards · ${txCount} transactions · ${selectedTag}`,
         };
       } else if (isOperator && RICHGUY_CLEAN_ISSUE_DESK) {
         state.flash = {
