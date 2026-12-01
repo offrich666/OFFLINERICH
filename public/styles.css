@@ -1970,6 +1970,34 @@ a.desk-issuer-mail { color: #7a2424; font-weight: 650; font-size: 14px; text-dec
   font-size: 0.92rem;
   line-height: 1.45;
 }
+.og-ip-meta {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(196, 168, 110, 0.16);
+}
+.og-ip-meta > div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+.og-ip-meta dt {
+  margin: 0;
+  color: #9aa39a;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.og-ip-meta dd {
+  margin: 0;
+  color: #f3efe6;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
 .og-setup-callout-next {
   background: rgba(120, 140, 128, 0.08);
   border-color: rgba(160, 180, 168, 0.28);

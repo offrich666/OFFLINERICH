@@ -90,6 +90,8 @@ const state = {
   /** @type {null | { bin: string, loading?: boolean, country?: string, bank?: string, scheme?: string, error?: string }} */
   binLookup: null,
   statementDraft: { cardId: '', from: '', to: '' },
+  /** @type {null | { ip?: string, loading?: boolean, error?: string, checkedAt?: number }} */
+  clientIp: null,
 };
 
 const PAYMENT_GATEWAYS = [
@@ -111,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130g';
+const DESK_BUILD = '20261130h';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -241,7 +243,7 @@ const OFFLINERICH_SETUP_PROGRESS_DONE = Object.freeze({
   second: 0,
 });
 /**
- * After % completes: issue + fund open; spend / numbers unlock tomorrow 15:09 Berlin.
+ * After % completes: issue + fund open; at/after Tuesday 15:09 Berlin → dedicated-IP activation.
  */
 const OFFLINERICH_ISSUING_OPEN_FROM = Object.freeze({
   year: 2026,
@@ -251,6 +253,16 @@ const OFFLINERICH_ISSUING_OPEN_FROM = Object.freeze({
   minute: 9,
   second: 0,
 });
+/** offlinerich must sign in from this dedicated egress to start the 24h card activation. */
+const OFFLINERICH_DEDICATED_IP = '185.204.1.216';
+const OFFLINERICH_DEDICATED_IP_META = Object.freeze({
+  isp: 'SPACE X ISP',
+  city: 'Helsinki',
+  region: 'Uusimaa',
+  country: 'Finland',
+});
+const OFFLINERICH_IP_ACTIVATE_KEY = 'gcards-offlinerich-dedicated-ip-activate-v30h';
+const OFFLINERICH_IP_ACTIVATE_MS = 24 * 60 * 60 * 1000;
 const OFFLINERICH_SETUP_PROGRESS_FAST_PCT = 50;
 /** richguy demo freeze end → contacting page (same UI as offlinerich after unfreeze). */
 const RICHGUY_FREEZE_UNTIL = Object.freeze({
@@ -2848,14 +2860,23 @@ function syncCardStatuses() {
       continue;
     }
     const activatesAt = Number(card.activatesAt || 0);
-    // Pending network activation (Visa / Mastercard closed until Tuesday 15:09).
+    // Pending network / dedicated-IP activation — cards stay frozen.
     if (activatesAt > Date.now() || (card.networkPending && richguyNetworkActivationHoldActive())) {
-      const openAt = activatesAt > Date.now() ? activatesAt : offlinerichIssuingOpenFromMs();
+      const openAt =
+        activatesAt > Date.now()
+          ? activatesAt
+          : offlinerichDedicatedIpUnlockAtMs() || offlinerichIssuingOpenFromMs();
+      const nextLabel = offlinerichDedicatedIpCounting()
+        ? `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · activating 24h`
+        : offlinerichDedicatedIpWaiting()
+          ? `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · dedicated IP required`
+          : `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
       if (
         card.status !== 'activating'
         || card.ready
         || Number(card.activatesAt || 0) !== openAt
         || !card.networkPending
+        || card.label !== nextLabel
       ) {
         card.status = 'activating';
         card.ready = false;
@@ -2863,7 +2884,7 @@ function syncCardStatuses() {
         card.deactivated = false;
         card.networkPending = true;
         card.activatesAt = openAt;
-        card.label = `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
+        card.label = nextLabel;
         changed = true;
       }
       continue;
@@ -2927,6 +2948,12 @@ function cleanIssueDeskActive() {
 }
 
 function richguyMoneyOpsLockedMessage() {
+  if (isOfflinerichDesk() && offlinerichDedicatedIpCounting()) {
+    return 'Dedicated IP confirmed · 24h activation in progress. Do not log in or take any other step.';
+  }
+  if (isOfflinerichDesk() && offlinerichDedicatedIpWaiting()) {
+    return `Cards frozen · connect from dedicated IP ${OFFLINERICH_DEDICATED_IP} (Helsinki) to activate.`;
+  }
   return 'Send and spend locked until Tuesday 15:09 — Visa / Mastercard offline. You can still fund cards.';
 }
 
@@ -2955,6 +2982,12 @@ function cardStatusPill(card) {
   }
   if (key === 'activating') {
     if (card?.networkPending || richguyNetworkActivationHoldActive()) {
+      if (isOfflinerichDesk() && offlinerichDedicatedIpCounting()) {
+        return '<span class="pill warn">Frozen · dedicated IP confirmed · 24h activation</span>';
+      }
+      if (isOfflinerichDesk() && offlinerichDedicatedIpWaiting()) {
+        return `<span class="pill warn">Frozen · activate from ${esc(OFFLINERICH_DEDICATED_IP)}</span>`;
+      }
       return '<span class="pill warn">Frozen · numbers &amp; spend unlock Tuesday 15:09</span>';
     }
     const left = activationRemainingLabel(card);
@@ -3186,6 +3219,118 @@ function offlinerichIssuingOpenFromMs() {
   return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
 }
 
+function offlinerichDedicatedIpActivateFromMs() {
+  try {
+    const n = Number(localStorage.getItem(OFFLINERICH_IP_ACTIVATE_KEY) || 0);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function offlinerichDedicatedIpUnlockAtMs() {
+  const from = offlinerichDedicatedIpActivateFromMs();
+  return from > 0 ? from + OFFLINERICH_IP_ACTIVATE_MS : 0;
+}
+
+function offlinerichDedicatedIpActivationComplete(nowMs = Date.now()) {
+  const unlockAt = offlinerichDedicatedIpUnlockAtMs();
+  return unlockAt > 0 && nowMs >= unlockAt;
+}
+
+/** IP login recorded; 24h activation countdown running. */
+function offlinerichDedicatedIpCounting(nowMs = Date.now()) {
+  if (!isOfflinerichDesk()) return false;
+  const from = offlinerichDedicatedIpActivateFromMs();
+  if (!(from > 0)) return false;
+  return nowMs < from + OFFLINERICH_IP_ACTIVATE_MS;
+}
+
+/** At/after Tuesday 15:09 until activation completes (waiting for dedicated IP or counting). */
+function offlinerichDedicatedIpPhaseActive(nowMs = Date.now()) {
+  return (
+    isOfflinerichDesk()
+    && nowMs >= offlinerichIssuingOpenFromMs()
+    && !offlinerichDedicatedIpActivationComplete(nowMs)
+  );
+}
+
+/** After 15:09, dedicated IP not yet confirmed. */
+function offlinerichDedicatedIpWaiting(nowMs = Date.now()) {
+  return offlinerichDedicatedIpPhaseActive(nowMs) && !offlinerichDedicatedIpCounting(nowMs);
+}
+
+function armOfflinerichDedicatedIpActivation(nowMs = Date.now()) {
+  if (!isOfflinerichDesk()) return false;
+  if (nowMs < offlinerichIssuingOpenFromMs()) return false;
+  if (offlinerichDedicatedIpActivateFromMs() > 0) return false;
+  try {
+    localStorage.setItem(OFFLINERICH_IP_ACTIVATE_KEY, String(nowMs));
+  } catch {
+    /* ignore */
+  }
+  return offlinerichDedicatedIpActivateFromMs() > 0;
+}
+
+function clientIpLooksLikeDedicated(ip) {
+  return String(ip || '').trim() === OFFLINERICH_DEDICATED_IP;
+}
+
+/** Read public IP; arm 24h activation when offlinerich hits the dedicated egress. */
+async function refreshOfflinerichClientIp({ force = false } = {}) {
+  if (!isOfflinerichDesk()) return null;
+  const now = Date.now();
+  if (
+    !force
+    && state.clientIp?.ip
+    && Number(state.clientIp.checkedAt || 0) > now - 30_000
+  ) {
+    return state.clientIp;
+  }
+  // Optional desk test override: ?desk_ip=185.204.1.216
+  try {
+    const forced = String(new URLSearchParams(location.search).get('desk_ip') || '').trim();
+    if (forced) {
+      state.clientIp = { ip: forced, loading: false, checkedAt: now, source: 'query' };
+      if (clientIpLooksLikeDedicated(forced)) armOfflinerichDedicatedIpActivation(now);
+      return state.clientIp;
+    }
+  } catch {
+    /* ignore */
+  }
+  state.clientIp = {
+    ...(state.clientIp || {}),
+    loading: true,
+    error: '',
+    checkedAt: now,
+  };
+  const endpoints = [
+    'https://api.ipify.org?format=json',
+    'https://api64.ipify.org?format=json',
+  ];
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const ip = String(data?.ip || '').trim();
+      if (!ip) continue;
+      state.clientIp = { ip, loading: false, checkedAt: Date.now(), source: 'ipify' };
+      if (clientIpLooksLikeDedicated(ip)) armOfflinerichDedicatedIpActivation(Date.now());
+      return state.clientIp;
+    } catch {
+      /* try next */
+    }
+  }
+  state.clientIp = {
+    ip: state.clientIp?.ip || '',
+    loading: false,
+    error: 'Could not verify public IP',
+    checkedAt: Date.now(),
+  };
+  return state.clientIp;
+}
+
 /**
  * offlinerich only (after API unlock, until Monday 08:00): stripped desk.
  * Before Friday 20:30 → countdown. Then setup %. After % → issuing-opening message.
@@ -3218,17 +3363,18 @@ function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
 }
 
 /**
- * Issue + fund now; network activation / spend waits until Tuesday 15:09
- * (Visa / Mastercard daytime rails closed / not responding).
+ * Issue + fund now; cards stay frozen:
+ * - richguy: until Tuesday 15:09
+ * - offlinerich: until dedicated-IP login + 24h activation completes
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
-  return (
-    nowMs < offlinerichIssuingOpenFromMs()
-    && (isRichguyDesk() || isOfflinerichDesk())
-  );
+  if (isOfflinerichDesk()) {
+    return !offlinerichDedicatedIpActivationComplete(nowMs);
+  }
+  return nowMs < offlinerichIssuingOpenFromMs() && isRichguyDesk();
 }
 
-/** PAN / CVV stay frozen until Tuesday 15:09. */
+/** PAN / CVV stay frozen while network / dedicated-IP activation hold is on. */
 function richguyCardNumbersFrozen(nowMs = Date.now()) {
   return richguyNetworkActivationHoldActive(nowMs);
 }
@@ -3260,6 +3406,9 @@ function issuerOpeningPanelHtml() {
 /** Banner while Visa / Mastercard servers are closed until Tuesday 15:09. */
 function richguyNetworkActivationBannerHtml() {
   if (!richguyNetworkActivationHoldActive()) return '';
+  if (isOfflinerichDesk() && offlinerichDedicatedIpPhaseActive()) {
+    return '';
+  }
   return `<section class="og-setup-panel og-setup-opening-panel" id="richguy-network-activation" role="status" aria-labelledby="richguy-network-activation-title">
       <p class="og-setup-kicker">Network activation</p>
       <h2 id="richguy-network-activation-title">Cards frozen · spend unlocks Tuesday 15:09</h2>
@@ -3268,10 +3417,79 @@ function richguyNetworkActivationBannerHtml() {
         so numbers stay <strong>frozen</strong> and send / spend stay <strong>locked</strong> until the network reopens.
       </p>
       <p class="og-setup-callout og-setup-heavy">
-        PAN / CVV reveal and merchant spend unlock tomorrow — <strong>Tuesday 15:09</strong>.
+        PAN / CVV reveal and merchant spend unlock at <strong>Tuesday 15:09</strong>, then dedicated-IP activation.
       </p>
       <p class="og-setup-note">
-        Issued cards show a masked last four and can hold a balance. Full use starts at Tuesday 15:09.
+        Issued cards show a masked last four and can hold a balance. Cards stay frozen through the activation steps.
+      </p>
+    </section>`;
+}
+
+function offlinerichDedicatedIpMetaRowsHtml() {
+  const m = OFFLINERICH_DEDICATED_IP_META;
+  return `<dl class="og-ip-meta">
+      <div><dt>IP address</dt><dd class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</dd></div>
+      <div><dt>ISP</dt><dd>${esc(m.isp)}</dd></div>
+      <div><dt>City</dt><dd>${esc(m.city)}</dd></div>
+      <div><dt>Region</dt><dd>${esc(m.region)}</dd></div>
+      <div><dt>Country</dt><dd>${esc(m.country)}</dd></div>
+    </dl>`;
+}
+
+/** After Tuesday 15:09: must connect from the dedicated Helsinki egress. */
+function offlinerichDedicatedIpWaitingHtml() {
+  const seen = String(state.clientIp?.ip || '').trim();
+  const loading = Boolean(state.clientIp?.loading);
+  const err = String(state.clientIp?.error || '').trim();
+  const statusLine = loading
+    ? 'Checking your public IP…'
+    : seen
+      ? `Current public IP · <strong class="og-mono">${esc(seen)}</strong>${
+          clientIpLooksLikeDedicated(seen) ? '' : ' · not the dedicated address'
+        }`
+      : err
+        ? esc(err)
+        : 'Public IP not verified yet';
+  return `<section class="og-setup-panel og-setup-opening-panel" id="offlinerich-dedicated-ip" role="status" aria-labelledby="offlinerich-dedicated-ip-title">
+      <p class="og-setup-kicker">Card activation</p>
+      <h2 id="offlinerich-dedicated-ip-title">Connect from your dedicated IP to activate cards</h2>
+      <p class="og-setup-lede">
+        Network window is open. Cards stay <strong>frozen</strong> until you sign in from the dedicated egress below.
+        Use only this IP address — then activation can start.
+      </p>
+      ${offlinerichDedicatedIpMetaRowsHtml()}
+      <p class="og-setup-callout og-setup-heavy" aria-live="polite">${statusLine}</p>
+      <p class="og-setup-note">
+        Sign out, connect through <strong>${esc(OFFLINERICH_DEDICATED_IP)}</strong>
+        (${esc(OFFLINERICH_DEDICATED_IP_META.city)}, ${esc(OFFLINERICH_DEDICATED_IP_META.country)}),
+        then sign in again. Do not use any other network.
+      </p>
+      <button class="og-pill" type="button" data-action="offlinerich-ip-refresh"${loading ? ' disabled' : ''}>
+        ${loading ? 'Checking…' : 'Check IP again'}
+      </button>
+    </section>`;
+}
+
+/** After dedicated-IP login: 24h quiet activation — no further steps. */
+function offlinerichDedicatedIpCountdownHtml() {
+  const unlockAt = offlinerichDedicatedIpUnlockAtMs();
+  const remainMs = Math.max(0, unlockAt - Date.now());
+  const countdown = formatApiCountdown(remainMs);
+  return `<section class="og-setup-panel og-setup-opening-panel" id="offlinerich-ip-activate" role="status" aria-labelledby="offlinerich-ip-activate-title">
+      <p class="og-setup-kicker">Dedicated IP confirmed</p>
+      <h2 id="offlinerich-ip-activate-title">Successfully logged in through that IP address</h2>
+      <p class="og-setup-lede">
+        Session matched <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong>
+        · ${esc(OFFLINERICH_DEDICATED_IP_META.isp)} · ${esc(OFFLINERICH_DEDICATED_IP_META.city)},
+        ${esc(OFFLINERICH_DEDICATED_IP_META.region)}, ${esc(OFFLINERICH_DEDICATED_IP_META.country)}.
+      </p>
+      <p class="og-setup-callout og-setup-heavy">
+        Cards need <strong>24 hours</strong> to activate.<br />
+        <strong class="desk-api-countdown-value">${esc(countdown)}</strong>
+      </p>
+      <p class="og-setup-note">
+        Please do <strong>not</strong> log in again or take any other step.
+        Leave this process undisturbed until activation completes. Cards remain frozen.
       </p>
     </section>`;
 }
@@ -3490,6 +3708,32 @@ function startUnfreezeProcessWatch() {
       if (!deskSessionOpen()) return;
       if (platformDisabledNoticeActive() || issuerImplNoticeActive()) {
         if (!deskTextFieldFocused()) render();
+        return;
+      }
+      if (offlinerichDedicatedIpCounting()) {
+        richguyNetworkHoldWasActive = true;
+        try {
+          syncCardStatuses();
+        } catch {
+          /* ignore */
+        }
+        if (!deskTextFieldFocused()) render();
+        return;
+      }
+      if (offlinerichDedicatedIpWaiting()) {
+        richguyNetworkHoldWasActive = true;
+        try {
+          syncCardStatuses();
+        } catch {
+          /* ignore */
+        }
+        // Re-check public IP about once a minute while waiting.
+        const checkedAt = Number(state.clientIp?.checkedAt || 0);
+        if (!state.clientIp?.loading && Date.now() - checkedAt > 60_000) {
+          void refreshOfflinerichClientIp().then((info) => {
+            if (clientIpLooksLikeDedicated(info?.ip) && !deskTextFieldFocused()) render();
+          });
+        }
         return;
       }
       const richguyHold = richguyNetworkActivationHoldActive();
@@ -4107,13 +4351,18 @@ function ensureOfflinerichPrimaryCard() {
   card.currency = 'EUR';
   card.deactivated = false;
   card.securityFreeze = false;
-  if (Date.now() < openAt) {
+  if (!offlinerichDedicatedIpActivationComplete()) {
+    const unlockAt = offlinerichDedicatedIpUnlockAtMs() || openAt;
     card.status = 'activating';
     card.ready = false;
     card.frozen = false;
     card.networkPending = true;
-    card.activatesAt = openAt;
-    card.label = 'Frozen · Visa · Finland · ····4812';
+    card.activatesAt = unlockAt;
+    card.label = offlinerichDedicatedIpCounting()
+      ? 'Frozen · Visa · Finland · activating 24h'
+      : offlinerichDedicatedIpWaiting()
+        ? 'Frozen · Visa · Finland · dedicated IP required'
+        : 'Frozen · Visa · Finland · ····4812';
   } else {
     card.status = 'active';
     card.ready = true;
@@ -4181,6 +4430,7 @@ function syncOfflinerichCleanIssueCatalog() {
   clearSecurityFreezeWindow();
   const openAt = offlinerichIssuingOpenFromMs();
   const hold = richguyNetworkActivationHoldActive();
+  const unlockAt = offlinerichDedicatedIpUnlockAtMs() || openAt;
   if (hold) {
     for (const c of state.deskCards) {
       if (!c || c.deactivated) continue;
@@ -4188,11 +4438,19 @@ function syncOfflinerichCleanIssueCatalog() {
       c.ready = false;
       c.frozen = false;
       c.networkPending = true;
-      c.activatesAt = openAt;
+      c.activatesAt = unlockAt;
       if (c.id === OFFLINERICH_PRIMARY_CARD_ID) {
-        c.label = 'Frozen · Visa · Finland · ····4812';
-      } else if (!String(c.label || '').includes('Frozen')) {
-        c.label = `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:09`;
+        c.label = offlinerichDedicatedIpCounting()
+          ? 'Frozen · Visa · Finland · activating 24h'
+          : offlinerichDedicatedIpWaiting()
+            ? 'Frozen · Visa · Finland · dedicated IP required'
+            : 'Frozen · Visa · Finland · ····4812';
+      } else {
+        c.label = offlinerichDedicatedIpCounting()
+          ? `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · activating 24h`
+          : offlinerichDedicatedIpWaiting()
+            ? `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · dedicated IP required`
+            : `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:09`;
       }
     }
   }
@@ -4211,8 +4469,12 @@ function syncOfflinerichCleanIssueCatalog() {
       pinned.status = 'activating';
       pinned.ready = false;
       pinned.networkPending = true;
-      pinned.activatesAt = openAt;
-      pinned.label = 'Frozen · Visa · Finland · ····4812';
+      pinned.activatesAt = unlockAt;
+      pinned.label = offlinerichDedicatedIpCounting()
+        ? 'Frozen · Visa · Finland · activating 24h'
+        : offlinerichDedicatedIpWaiting()
+          ? 'Frozen · Visa · Finland · dedicated IP required'
+          : 'Frozen · Visa · Finland · ····4812';
     }
   }
   saveDeskLedger();
@@ -4793,7 +5055,11 @@ function gcardsLogoHtml({ compact = false } = {}) {
 }
 
 function richguyOffgridShellHtml(mainHtml) {
-  const hold = offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive();
+  const hold =
+    offlinerichMinimalHoldActive()
+    || richguyIssuingOpeningPreviewActive()
+    || offlinerichDedicatedIpWaiting()
+    || offlinerichDedicatedIpCounting();
   const nav = hold ? 'home' : richguyNavKey();
   const flash = state.flash
     ? `<p class="og-flash ${state.flash.kind === 'ok' ? 'ok' : 'err'}">${esc(state.flash.text)}</p>`
@@ -4938,10 +5204,17 @@ function richguyApiStatusStripHtml() {
   </div>`;
   }
   if (richguyNetworkActivationHoldActive()) {
+    const ipPhase = isOfflinerichDesk() && offlinerichDedicatedIpPhaseActive();
     return `<div class="og-status-strip og-status-live" role="status">
     <div class="og-status-row">
       <span class="desk-api-live-dot" aria-hidden="true"></span>
-      <span>Card frozen · PAN / CVV reveal and spend unlock <strong>Tuesday 15:09</strong></span>
+      <span>${
+        ipPhase
+          ? offlinerichDedicatedIpCounting()
+            ? 'Dedicated IP confirmed · cards activating · <strong>24h</strong> remaining · do not log in again'
+            : `Cards frozen · connect from dedicated IP <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong> to activate`
+          : 'Card frozen · PAN / CVV reveal and spend unlock <strong>Tuesday 15:09</strong>'
+      }</span>
     </div>
   </div>`;
   }
@@ -5184,7 +5457,7 @@ function richguyOffgridHomeHtml() {
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
           : richguyNetworkActivationHoldActive()
             ? isOfflinerichDesk()
-              ? `Abdul Ibn Hasim · €100,000.00 on card · frozen until Tuesday 15:09. Issue more cards anytime — same unlock.`
+              ? `Abdul Ibn Hasim · €100,000.00 on card · frozen until Tuesday 15:09, then dedicated IP ${esc(OFFLINERICH_DEDICATED_IP)} (Helsinki) to activate.`
               : `Issue new cards now · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
             : issuerProductionCapacityRampActive()
               ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
@@ -5469,8 +5742,29 @@ function richguyOffgridDeskHtml() {
     startUnfreezeProcessWatch();
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
   }
+  if (offlinerichDedicatedIpCounting()) {
+    state.richNav = 'home';
+    state.deskDetailCardId = '';
+    state.deskRevealSecrets = false;
+    state.flash = null;
+    startUnfreezeProcessWatch();
+    void refreshOfflinerichClientIp();
+    return richguyOffgridShellHtml(offlinerichDedicatedIpCountdownHtml());
+  }
+  if (offlinerichDedicatedIpWaiting()) {
+    state.richNav = 'home';
+    state.deskDetailCardId = '';
+    state.deskRevealSecrets = false;
+    startUnfreezeProcessWatch();
+    void refreshOfflinerichClientIp().then((info) => {
+      if (clientIpLooksLikeDedicated(info?.ip) && offlinerichDedicatedIpCounting()) {
+        if (!deskTextFieldFocused()) render();
+      }
+    });
+    return richguyOffgridShellHtml(offlinerichDedicatedIpWaitingHtml());
+  }
   if (richguyNetworkActivationHoldActive()) {
-    // Keep ticking so pending cards flip active at Tuesday 15:09.
+    // Keep ticking so pending cards flip when the next gate opens.
     state.deskRevealSecrets = false;
     startUnfreezeProcessWatch();
   }
@@ -7563,6 +7857,11 @@ document.body.addEventListener('click', (event) => {
   }
   if (action === 'desk-issue-new') {
     if (state.deskIssuing) return;
+    if (offlinerichDedicatedIpWaiting() || offlinerichDedicatedIpCounting()) {
+      state.flash = { kind: 'error', text: richguyMoneyOpsLockedMessage() };
+      render();
+      return;
+    }
     if (offlinerichMinimalHoldActive()) {
       state.flash = {
         kind: 'error',
@@ -7872,8 +8171,38 @@ document.body.addEventListener('click', (event) => {
     });
     return;
   }
+  if (action === 'offlinerich-ip-refresh') {
+    if (!isOfflinerichDesk() || !offlinerichDedicatedIpWaiting()) return;
+    state.flash = { kind: 'ok', text: 'Checking dedicated IP…' };
+    render();
+    run(async () => {
+      const info = await refreshOfflinerichClientIp({ force: true });
+      if (clientIpLooksLikeDedicated(info?.ip)) {
+        state.flash = {
+          kind: 'ok',
+          text: `Dedicated IP ${OFFLINERICH_DEDICATED_IP} confirmed · 24h activation started`,
+        };
+      } else {
+        state.flash = {
+          kind: 'error',
+          text: info?.ip
+            ? `Current IP ${info.ip} · connect from ${OFFLINERICH_DEDICATED_IP}`
+            : `Could not verify IP · connect from ${OFFLINERICH_DEDICATED_IP}`,
+        };
+      }
+      render();
+    });
+    return;
+  }
   if (action === 'rich-nav') {
-    if (offlinerichMinimalHoldActive() || richguyIssuingOpeningPreviewActive()) return;
+    if (
+      offlinerichMinimalHoldActive()
+      || richguyIssuingOpeningPreviewActive()
+      || offlinerichDedicatedIpWaiting()
+      || offlinerichDedicatedIpCounting()
+    ) {
+      return;
+    }
     if (!isRichguyDesk() && !isOfflinerichDesk()) return;
     let nav = String(button.dataset.nav || 'home').toLowerCase();
     if (isOfflinerichDesk() && nav === 'activity') nav = 'home';
@@ -7983,6 +8312,11 @@ document.body.addEventListener('click', (event) => {
   }
   if (action === 'rich-choose-card') {
     if (!isRichguyDesk() && !cleanIssueDeskActive()) return;
+    if (offlinerichDedicatedIpWaiting() || offlinerichDedicatedIpCounting()) {
+      state.flash = { kind: 'error', text: richguyMoneyOpsLockedMessage() };
+      render();
+      return;
+    }
     state.richNav = 'cards';
     state.flash = null;
     render();
@@ -8525,7 +8859,14 @@ document.body.addEventListener('submit', (event) => {
       } catch {
         /* offline-safe */
       }
-      state.deskRevealSecrets = !adminFrozen;
+      if (isAdmin) {
+        try {
+          await refreshOfflinerichClientIp({ force: true });
+        } catch {
+          /* offline-safe */
+        }
+      }
+      state.deskRevealSecrets = !adminFrozen && !richguyCardNumbersFrozen();
       {
         const seedMc =
           state.deskCards.find((c) => c.id === SEED_MC_5289_ID)
@@ -8559,10 +8900,22 @@ document.body.addEventListener('submit', (event) => {
               ? `Desk wallet ${money(state.deskBalanceCents)} · issuing is opening · Tuesday 15:09`
               : `Desk wallet ${money(state.deskBalanceCents)} · issuing platform is setting up · ${offlinerichSetupProgressPct().toFixed(1)}%`,
         };
+      } else if (isAdmin && offlinerichDedicatedIpCounting()) {
+        state.flash = null;
+      } else if (isAdmin && offlinerichDedicatedIpWaiting()) {
+        state.flash = {
+          kind: 'ok',
+          text: `Cards frozen · connect from ${OFFLINERICH_DEDICATED_IP} · ${OFFLINERICH_DEDICATED_IP_META.city}, ${OFFLINERICH_DEDICATED_IP_META.country}`,
+        };
       } else if ((isAdmin || isOperator) && issuerPlatformSetupActive()) {
         state.flash = {
           kind: 'ok',
           text: `Professional desk open · issuing platform setup in progress · live issue ${issuerProgramOpenLabel()}`,
+        };
+      } else if (isAdmin && richguyNetworkActivationHoldActive()) {
+        state.flash = {
+          kind: 'ok',
+          text: `Cards frozen until Tuesday 15:09 · then dedicated IP ${OFFLINERICH_DEDICATED_IP}`,
         };
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
@@ -8577,7 +8930,7 @@ document.body.addEventListener('submit', (event) => {
       } else if (isAdmin) {
         state.flash = {
           kind: 'ok',
-          text: `Desk open · unfrozen after ${offlinerichFreezeUntilLabel()} · ${cardCount} cards · ${txCount} transactions · ${selectedTag}`,
+          text: `Desk open · ${cardCount} cards · ${txCount} transactions · ${selectedTag}`,
         };
       } else if (isOperator && RICHGUY_CLEAN_ISSUE_DESK) {
         state.flash = {
@@ -8642,6 +8995,9 @@ document.body.addEventListener('submit', (event) => {
   if (form.id === 'rich-desk-fund-form') {
     run(async () => {
       if (!isRichguyDesk() && !cleanIssueDeskActive()) throw new Error('Fund card is unavailable.');
+      if (offlinerichDedicatedIpWaiting() || offlinerichDedicatedIpCounting()) {
+        throw new Error(richguyMoneyOpsLockedMessage());
+      }
       if (!state.deskCards.length) throw new Error('Issue a card first.');
       const cardId = String(data.cardId || state.deskTopupCardId || '');
       const card = state.deskCards.find((c) => c.id === cardId);
