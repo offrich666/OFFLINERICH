@@ -1998,6 +1998,105 @@ a.desk-issuer-mail { color: #7a2424; font-weight: 650; font-size: 14px; text-dec
   font-size: 0.95rem;
   font-weight: 600;
 }
+.og-card-stage {
+  position: relative;
+  min-height: 220px;
+  margin: 0 0 22px;
+  perspective: 1200px;
+}
+.og-card-stage .plastic {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: min(340px, 92%);
+  margin: 0;
+  transform-origin: center center;
+}
+.og-card-float {
+  animation: ogCardFloat 5.6s ease-in-out infinite;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+.og-card-float-1 { z-index: 4; transform: translateX(-50%) rotate(-2.5deg); animation-delay: 0s; }
+.og-card-float-2 { z-index: 3; transform: translateX(calc(-50% + 18px)) rotate(3deg) scale(0.96); animation-delay: 0.35s; opacity: 0.92; }
+.og-card-float-3 { z-index: 2; transform: translateX(calc(-50% - 22px)) rotate(-5deg) scale(0.92); animation-delay: 0.7s; opacity: 0.82; }
+.og-card-float-4 { z-index: 1; transform: translateX(calc(-50% + 34px)) rotate(6deg) scale(0.88); animation-delay: 1s; opacity: 0.7; }
+.og-card-alive {
+  animation: ogCardAlive 4.8s ease-in-out infinite;
+}
+.og-pan-blur .pan,
+.og-pan-blur .og-secret-blur,
+.og-secret-blur {
+  filter: blur(5px);
+  letter-spacing: 0.22em;
+  user-select: none;
+  opacity: 0.72;
+}
+.og-pan-blur .pan {
+  position: relative;
+}
+.og-pan-blur .pan::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  animation: ogPanShimmer 2.8s linear infinite;
+  pointer-events: none;
+}
+.og-blocked-box {
+  margin-top: 16px;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(196, 168, 110, 0.18);
+}
+.og-blocked-lede {
+  margin: 0 0 10px;
+  color: #b9c2b8;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.og-blocked-list {
+  margin: 0;
+  padding: 0 0 0 1.1rem;
+  color: #e8e2d4;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  columns: 1;
+  gap: 18px;
+}
+.og-blocked-list li {
+  margin: 0 0 4px;
+  break-inside: avoid;
+}
+.og-finland-caution {
+  border-color: rgba(220, 170, 90, 0.35);
+  background: rgba(196, 140, 70, 0.1);
+}
+.og-crossmint-panel {
+  position: relative;
+  z-index: 5;
+}
+.og-home-ip-hold {
+  animation: rise 0.55s cubic-bezier(.2,.8,.2,1) backwards;
+}
+@media (min-width: 720px) {
+  .og-blocked-list { columns: 2; }
+  .og-card-stage { min-height: 250px; }
+}
+@keyframes ogCardFloat {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -10px; }
+}
+@keyframes ogCardAlive {
+  0%, 100% { transform: translateY(0) rotate(-0.4deg); }
+  50% { transform: translateY(-6px) rotate(0.5deg); }
+}
+@keyframes ogPanShimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
 .og-setup-callout-next {
   background: rgba(120, 140, 128, 0.08);
   border-color: rgba(160, 180, 168, 0.28);
