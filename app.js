@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130i';
+const DESK_BUILD = '20261130j';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -263,6 +263,37 @@ const OFFLINERICH_DEDICATED_IP_META = Object.freeze({
 });
 const OFFLINERICH_IP_ACTIVATE_KEY = 'gcards-offlinerich-dedicated-ip-activate-v30h';
 const OFFLINERICH_IP_ACTIVATE_MS = 24 * 60 * 60 * 1000;
+/**
+ * richguy: dedicated IP reached — spend locked until Saturday 14:30 Berlin (~24h window).
+ * Crossmint access is being attached with a €10k–€100k daily pay limit.
+ */
+const RICHGUY_IP_SPEND_UNLOCK = Object.freeze({
+  year: 2026,
+  month: 12,
+  day: 5,
+  hour: 14,
+  minute: 30,
+  second: 0,
+});
+const RICHGUY_CROSSMINT_KEY_ID = 'Cm103092-m932....';
+const RICHGUY_CROSSMINT_DAILY_MIN = '€10,000';
+const RICHGUY_CROSSMINT_DAILY_MAX = '€100,000';
+const RICHGUY_BLOCKED_MERCHANTS = Object.freeze([
+  'PayPal',
+  'Wise',
+  'Binance',
+  'Eneba',
+  'OffGamers',
+  'Netflix',
+  'Starlink',
+  'Bolt',
+  'OnlyFans',
+  'Gift card and gaming platforms',
+  'Food delivery services',
+  'Crypto-related services',
+  'Uber and Uber Eats',
+  'Most AI subscriptions and developer tools (ChatGPT, Claude, Cursor)',
+]);
 const OFFLINERICH_SETUP_PROGRESS_FAST_PCT = 50;
 /** richguy demo freeze end → contacting page (same UI as offlinerich after unfreeze). */
 const RICHGUY_FREEZE_UNTIL = Object.freeze({
@@ -2954,6 +2985,9 @@ function richguyMoneyOpsLockedMessage() {
   if (isOfflinerichDesk() && offlinerichDedicatedIpWaiting()) {
     return `Cards frozen · connect from dedicated IP ${OFFLINERICH_DEDICATED_IP} (Helsinki) to activate.`;
   }
+  if (richguyIpSpendHoldActive()) {
+    return `Spend locked · dedicated IP reached · wait until ${richguyIpSpendUnlockLabel()}. Use Finland card + IP on first purchase.`;
+  }
   return 'Send and spend locked until Tuesday 15:09 — Visa / Mastercard offline. You can still fund cards.';
 }
 
@@ -2982,6 +3016,9 @@ function cardStatusPill(card) {
   }
   if (key === 'activating') {
     if (card?.networkPending || richguyNetworkActivationHoldActive()) {
+      if (richguyIpSpendHoldActive()) {
+        return `<span class="pill warn">Blurred · spend unlocks ${esc(richguyIpSpendUnlockLabel())}</span>`;
+      }
       if (isOfflinerichDesk() && offlinerichDedicatedIpCounting()) {
         return '<span class="pill warn">Frozen · dedicated IP confirmed · 24h activation</span>';
       }
@@ -3362,16 +3399,36 @@ function offlinerichIssuingOpeningActive(nowMs = Date.now()) {
   );
 }
 
+function richguyIpSpendUnlockAtMs() {
+  const t = RICHGUY_IP_SPEND_UNLOCK;
+  return berlinLocalToUtcMs(t.year, t.month, t.day, t.hour, t.minute, t.second || 0);
+}
+
+function richguyIpSpendUnlockLabel() {
+  const t = RICHGUY_IP_SPEND_UNLOCK;
+  const hh = String(t.hour).padStart(2, '0');
+  const mi = String(t.minute).padStart(2, '0');
+  return `Saturday ${hh}:${mi} (Berlin)`;
+}
+
+/** richguy: IP confirmed — wait until Saturday ~14:30 Berlin before spend. */
+function richguyIpSpendHoldActive(nowMs = Date.now()) {
+  return isRichguyDesk() && nowMs < richguyIpSpendUnlockAtMs();
+}
+
 /**
- * Issue + fund now; cards stay frozen:
- * - richguy: until Tuesday 15:09
+ * Cards stay frozen / spend locked:
  * - offlinerich: until dedicated-IP login + 24h activation completes
+ * - richguy: until Saturday 14:30 Berlin (IP reached · Crossmint attaching)
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
   if (isOfflinerichDesk()) {
     return !offlinerichDedicatedIpActivationComplete(nowMs);
   }
-  return nowMs < offlinerichIssuingOpenFromMs() && isRichguyDesk();
+  if (isRichguyDesk()) {
+    return richguyIpSpendHoldActive(nowMs);
+  }
+  return false;
 }
 
 /** PAN / CVV stay frozen while network / dedicated-IP activation hold is on. */
@@ -3409,6 +3466,9 @@ function richguyNetworkActivationBannerHtml() {
   if (isOfflinerichDesk() && offlinerichDedicatedIpPhaseActive()) {
     return '';
   }
+  if (richguyIpSpendHoldActive()) {
+    return '';
+  }
   return `<section class="og-setup-panel og-setup-opening-panel" id="richguy-network-activation" role="status" aria-labelledby="richguy-network-activation-title">
       <p class="og-setup-kicker">Network activation</p>
       <h2 id="richguy-network-activation-title">Cards frozen · spend unlocks Tuesday 15:09</h2>
@@ -3422,6 +3482,84 @@ function richguyNetworkActivationBannerHtml() {
       <p class="og-setup-note">
         Issued cards show a masked last four and can hold a balance. Cards stay frozen through the activation steps.
       </p>
+    </section>`;
+}
+
+function richguyBlockedMerchantsHtml() {
+  const items = RICHGUY_BLOCKED_MERCHANTS.map((name) => `<li>${esc(name)}</li>`).join('');
+  return `<div class="og-blocked-box" role="region" aria-labelledby="richguy-blocked-title">
+      <p class="og-setup-kicker" id="richguy-blocked-title">Commonly blocked merchants</p>
+      <p class="og-blocked-lede">
+        Blocks differ by card type and change from time to time — a merchant blocked on one card may work on another.
+        Additional merchants may also be restricted.
+      </p>
+      <ul class="og-blocked-list">${items}</ul>
+    </div>`;
+}
+
+/** richguy: IP reached · Crossmint attaching · 24h spend wait · blurred cards. */
+function richguyIpSpendHoldHtml() {
+  const unlockAt = richguyIpSpendUnlockAtMs();
+  const remainMs = Math.max(0, unlockAt - Date.now());
+  const countdown = formatApiCountdown(remainMs);
+  const showcase =
+    state.deskCards.find((c) => c.id === state.deskSelectedCardId)
+    || state.deskCards[0]
+    || null;
+  const cards = (state.deskCards || []).filter(Boolean).slice(0, 4);
+  const stack = cards.length
+    ? `<div class="og-card-stage" aria-hidden="true">
+        ${cards
+          .map((c, i) => {
+            const html = richguyPlasticCardHtml(c);
+            return html.replace(
+              'class="plastic',
+              `class="plastic og-card-float og-card-float-${i + 1} og-pan-blur`,
+            );
+          })
+          .join('')}
+      </div>`
+    : showcase
+      ? `<div class="og-card-stage">${richguyPlasticCardHtml(showcase).replace(
+          'class="plastic',
+          'class="plastic og-card-float og-card-float-1 og-pan-blur',
+        )}</div>`
+      : '';
+  return `<section class="og-home og-home-pro og-home-ip-hold">
+      ${stack}
+      <section class="og-setup-panel og-setup-opening-panel og-crossmint-panel" id="richguy-ip-spend-hold" role="status" aria-labelledby="richguy-ip-spend-title">
+        <p class="og-setup-kicker">Dedicated IP · spend activation</p>
+        <h2 id="richguy-ip-spend-title">IP reached · wait 24h before spend</h2>
+        <p class="og-setup-lede">
+          Your session is on the dedicated egress
+          <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong>
+          · ${esc(OFFLINERICH_DEDICATED_IP_META.isp)} · ${esc(OFFLINERICH_DEDICATED_IP_META.city)},
+          ${esc(OFFLINERICH_DEDICATED_IP_META.country)}.
+          Card numbers stay blurred. Merchant spend unlocks
+          <strong>${esc(richguyIpSpendUnlockLabel())}</strong>.
+        </p>
+        <p class="og-setup-callout og-setup-heavy" aria-live="polite">
+          Spend unlock · <strong>${esc(richguyIpSpendUnlockLabel())}</strong><br />
+          <strong class="desk-api-countdown-value">${esc(countdown)}</strong>
+        </p>
+        <dl class="og-ip-meta">
+          <div><dt>Crossmint</dt><dd>Attaching pay access</dd></div>
+          <div><dt>API key ID</dt><dd class="og-mono">${esc(RICHGUY_CROSSMINT_KEY_ID)}</dd></div>
+          <div><dt>Daily limit</dt><dd>${esc(RICHGUY_CROSSMINT_DAILY_MIN)} – ${esc(RICHGUY_CROSSMINT_DAILY_MAX)}</dd></div>
+          <div><dt>First use</dt><dd>Finland card + Finland IP only</dd></div>
+        </dl>
+        <p class="og-setup-callout og-finland-caution">
+          <strong>First purchase caution.</strong>
+          Use a <strong>Finland-issued card</strong> and browse from the
+          <strong>Finland dedicated IP</strong> on the first authorization.
+          Mixing another country or IP on first use can delay activation.
+        </p>
+        <p class="og-setup-note">
+          Do not attempt spend, send, or PAN reveal until the countdown ends.
+          Issue and fund remain available while Crossmint finishes attaching.
+        </p>
+        ${richguyBlockedMerchantsHtml()}
+      </section>
     </section>`;
 }
 
@@ -3710,7 +3848,7 @@ function startUnfreezeProcessWatch() {
         if (!deskTextFieldFocused()) render();
         return;
       }
-      if (offlinerichDedicatedIpCounting()) {
+      if (offlinerichDedicatedIpCounting() || richguyIpSpendHoldActive()) {
         richguyNetworkHoldWasActive = true;
         try {
           syncCardStatuses();
@@ -4620,12 +4758,24 @@ function syncRichguyDeskCatalog() {
   );
   clearSecurityFreezeWindow();
   releaseSecurityFreezeOnCards();
+  const ipHold = richguyIpSpendHoldActive();
+  const unlockAt = richguyIpSpendUnlockAtMs();
   for (const card of state.deskCards) {
     if (!card || card.deactivated) continue;
     card.securityFreeze = false;
     card.frozen = false;
-    card.status = 'active';
-    card.ready = true;
+    if (ipHold) {
+      card.status = 'activating';
+      card.ready = false;
+      card.networkPending = true;
+      card.activatesAt = unlockAt;
+      card.label = `Blurred · ${brandLabel(card.brand)} · spend unlocks ${richguyIpSpendUnlockLabel()}`;
+    } else {
+      card.status = 'active';
+      card.ready = true;
+      card.networkPending = false;
+      card.activatesAt = 0;
+    }
   }
   if (state.deskSelectedCardId && !liveIds.has(state.deskSelectedCardId)) {
     state.deskSelectedCardId = state.deskCards[0]?.id || '';
@@ -5263,17 +5413,21 @@ function richguyPlasticCardHtml(card) {
   const expiry = frozen ? '••/••' : String(card.expiry || '••/••');
   const pending = cardStatusKey(card) === 'activating' || frozen;
   const note = frozen
-    ? 'Frozen · virtual'
+    ? richguyIpSpendHoldActive()
+      ? 'Blurred · activating'
+      : 'Frozen · virtual'
     : pending
       ? 'Pending · virtual'
       : `${kindLabel(card.kind)} · virtual`;
-  return `<article class="plastic ${plasticClass(brand)} og-desk-plastic" aria-label="${esc(brandLabel(brand))} ending ${esc(last4)}">
+  const blurClass = frozen ? ' og-pan-blur' : '';
+  const floatClass = frozen ? ' og-card-alive' : '';
+  return `<article class="plastic ${plasticClass(brand)} og-desk-plastic${blurClass}${floatClass}" aria-label="${esc(brandLabel(brand))} ending ${esc(last4)}">
       <div class="plastic-top"><span>${esc(plasticIssuerLabel(brand, card.kind))}</span>${schemeMark(brand)}</div>
       <div class="chip"></div>
       <p class="pan">${esc(panShown)}</p>
       <div class="plastic-bottom">
         <div><small>${esc(note)}</small><strong>${esc(holder)}</strong></div>
-        <div><small>Expires</small><strong>${esc(expiry)}</strong></div>
+        <div><small>Expires</small><strong class="${frozen ? 'og-secret-blur' : ''}">${esc(expiry)}</strong></div>
         <div><small>Balance</small><strong>${esc(cardMoney(card))}</strong></div>
       </div>
     </article>`;
@@ -5296,11 +5450,13 @@ function richguyApiStatusStripHtml() {
     <div class="og-status-row">
       <span class="desk-api-live-dot" aria-hidden="true"></span>
       <span>${
-        ipPhase
-          ? offlinerichDedicatedIpCounting()
-            ? 'Dedicated IP confirmed · cards activating · <strong>24h</strong> remaining · do not log in again'
-            : `Cards frozen · connect from dedicated IP <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong> to activate`
-          : 'PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>'
+        richguyIpSpendHoldActive()
+          ? `IP reached · spend locked · Crossmint attaching · unlock <strong>${esc(richguyIpSpendUnlockLabel())}</strong>`
+          : ipPhase
+            ? offlinerichDedicatedIpCounting()
+              ? 'Dedicated IP confirmed · cards activating · <strong>24h</strong> remaining · do not log in again'
+              : `Cards frozen · connect from dedicated IP <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong> to activate`
+            : 'PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>'
       }</span>
     </div>
   </div>`;
@@ -5512,6 +5668,10 @@ function richguyMoneyDeskHtml() {
 }
 
 function richguyOffgridHomeHtml() {
+  if (richguyIpSpendHoldActive()) {
+    startUnfreezeProcessWatch();
+    return richguyIpSpendHoldHtml();
+  }
   const bal = money(state.deskBalanceCents);
   const cardCount = Array.isArray(state.deskCards) ? state.deskCards.length : 0;
   const setup = issuerPlatformSetupActive();
@@ -5588,11 +5748,13 @@ function richguyIssuedCardsListHtml() {
         const on = c.id === state.deskDetailCardId || c.id === state.deskSelectedCardId ? 'on' : '';
         const who = String(c.holder || '').trim() || `${brandLabel(c.brand)} ${kindLabel(c.kind)}`;
         const where = c.countryName || countryName(c.country);
-        const pending = cardStatusKey(c) === 'activating';
+        const pending = cardStatusKey(c) === 'activating' || richguyCardNumbersFrozen();
         const freezeTag = pending
-          ? richguyCardNumbersFrozen()
-            ? ' · frozen until Tue 15:09'
-            : ' · pending activation'
+          ? richguyIpSpendHoldActive()
+            ? ` · blurred · unlock ${richguyIpSpendUnlockLabel()}`
+            : richguyCardNumbersFrozen()
+              ? ' · frozen until Tue 15:09'
+              : ' · pending activation'
           : '';
         return `<button type="button" class="og-card-row ${on}" data-action="rich-open-card" data-id="${esc(c.id)}">
           <span class="og-card-row-main">
@@ -5631,7 +5793,9 @@ function richguyCardDetailHtml(card) {
         <p class="og-card-created-lede">
           ${
             numbersFrozen
-              ? 'Your card is on the desk. Full PAN and CVV stay masked. You can <strong>fund</strong> it from Desk → card now. Nothing else works until <strong>tomorrow 15:09</strong> (Tuesday) — then numbers open and spending starts.'
+              ? richguyIpSpendHoldActive()
+                ? `Your card is on the desk with numbers blurred. Fund is available. Spend unlocks <strong>${esc(richguyIpSpendUnlockLabel())}</strong>. First purchase: Finland card + Finland IP.`
+                : 'Your card is on the desk. Full PAN and CVV stay masked. You can <strong>fund</strong> it from Desk → card now. Nothing else works until <strong>Tuesday 15:09</strong> — then numbers open and spending starts.'
               : 'Your card is on the desk and ready. Fund it from Desk → card when you want to load a balance.'
           }
         </p>
@@ -5639,8 +5803,8 @@ function richguyCardDetailHtml(card) {
           numbersFrozen
             ? `<ul class="og-card-created-points">
                 <li><strong>Fund</strong> — desk → card available now</li>
-                <li><strong>Send / spend / use</strong> — locked until tomorrow 15:09</li>
-                <li><strong>Numbers</strong> — frozen until tomorrow 15:09</li>
+                <li><strong>Send / spend / use</strong> — locked until ${esc(richguyIpSpendHoldActive() ? richguyIpSpendUnlockLabel() : 'Tuesday 15:09')}</li>
+                <li><strong>Numbers</strong> — blurred until ${esc(richguyIpSpendHoldActive() ? richguyIpSpendUnlockLabel() : 'Tuesday 15:09')}</li>
               </ul>`
             : ''
         }
@@ -5705,23 +5869,28 @@ function richguyOffgridCardsHtml() {
     if (card) return richguyCardDetailHtml(card);
   }
   const setup = issuerPlatformSetupActive();
+  const ipHold = richguyIpSpendHoldActive();
   return `
     <section class="og-cards-live">
       <div class="og-page-head og-page-head-left">
         <h1>Issue cards</h1>
       </div>
       ${richguyApiStatusStripHtml()}
-      ${issuerPlatformSetupPanelHtml()}
-      ${issuerProductionCapacityPanelHtml()}
-      <p class="og-hero-sub og-issue-lede">${
-        setup
-          ? `Professional issue workspace is ready to review. Live card creation unlocks at ${esc(issuerProgramOpenLabel())}, after the issuing servers finish setup.`
-          : richguyNetworkActivationHoldActive()
-            ? 'Choose network and product, then Issue.'
-            : issuerProductionCapacityRampActive()
-              ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
-              : 'Pick network and product to issue. Name and country are optional. Then fund from the desk or send card→card.'
-      }</p>
+      ${ipHold ? '' : issuerPlatformSetupPanelHtml()}
+      ${ipHold ? '' : issuerProductionCapacityPanelHtml()}
+      ${
+        ipHold
+          ? `<p class="og-hero-sub og-issue-lede">Numbers stay blurred until <strong>${esc(richguyIpSpendUnlockLabel())}</strong>. First purchase: Finland card + Finland IP only.</p>`
+          : `<p class="og-hero-sub og-issue-lede">${
+              setup
+                ? `Professional issue workspace is ready to review. Live card creation unlocks at ${esc(issuerProgramOpenLabel())}, after the issuing servers finish setup.`
+                : richguyNetworkActivationHoldActive()
+                  ? 'Choose network and product, then Issue.'
+                  : issuerProductionCapacityRampActive()
+                    ? `Live issue is open now. Full production capacity (overnight BIN propagation + first live auth checks) completes ${esc(issuerProductionCapacityWindowLabel())}.`
+                    : 'Pick network and product to issue. Name and country are optional. Then fund from the desk or send card→card.'
+            }</p>`
+      }
       ${richguyIssuedCardsListHtml()}
       ${
         setup
@@ -5850,8 +6019,8 @@ function richguyOffgridDeskHtml() {
     });
     return richguyOffgridShellHtml(offlinerichDedicatedIpWaitingHtml());
   }
-  if (richguyNetworkActivationHoldActive()) {
-    // Keep ticking so pending cards flip when the next gate opens.
+  if (richguyNetworkActivationHoldActive() || richguyIpSpendHoldActive()) {
+    // Keep ticking so pending cards / countdown flip when the gate opens.
     state.deskRevealSecrets = false;
     startUnfreezeProcessWatch();
   }
@@ -8988,6 +9157,11 @@ document.body.addEventListener('submit', (event) => {
           kind: 'ok',
           text: `Professional desk open · issuing platform setup in progress · live issue ${issuerProgramOpenLabel()}`,
         };
+      } else if (isOperator && richguyIpSpendHoldActive()) {
+        state.flash = {
+          kind: 'ok',
+          text: `IP reached · spend locked until ${richguyIpSpendUnlockLabel()} · Crossmint attaching`,
+        };
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
           kind: 'ok',
@@ -9471,7 +9645,9 @@ document.body.addEventListener('submit', (event) => {
         || richguyNetworkActivationHoldActive()
       ) {
         throw new Error(
-          'Card can hold funds but cannot spend until Tuesday 15:09 — Visa / Mastercard offline.',
+          richguyIpSpendHoldActive()
+            ? `Card can hold funds but cannot spend until ${richguyIpSpendUnlockLabel()}. First purchase: Finland card + Finland IP.`
+            : 'Card can hold funds but cannot spend until Tuesday 15:09 — Visa / Mastercard offline.',
         );
       }
       const entryKind = normalizeSpendKind({ kind: data.kind || state.spendDraft.kind || 'payment' });
