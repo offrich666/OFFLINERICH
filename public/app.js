@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130j';
+const DESK_BUILD = '20261130k';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3497,11 +3497,8 @@ function richguyBlockedMerchantsHtml() {
     </div>`;
 }
 
-/** richguy: IP reached · Crossmint attaching · 24h spend wait · blurred cards. */
+/** richguy: IP reached · Crossmint attaching · spend wait · blurred cards (no live countdown). */
 function richguyIpSpendHoldHtml() {
-  const unlockAt = richguyIpSpendUnlockAtMs();
-  const remainMs = Math.max(0, unlockAt - Date.now());
-  const countdown = formatApiCountdown(remainMs);
   const showcase =
     state.deskCards.find((c) => c.id === state.deskSelectedCardId)
     || state.deskCards[0]
@@ -3529,18 +3526,16 @@ function richguyIpSpendHoldHtml() {
       ${stack}
       <section class="og-setup-panel og-setup-opening-panel og-crossmint-panel" id="richguy-ip-spend-hold" role="status" aria-labelledby="richguy-ip-spend-title">
         <p class="og-setup-kicker">Dedicated IP · spend activation</p>
-        <h2 id="richguy-ip-spend-title">IP reached · wait 24h before spend</h2>
+        <h2 id="richguy-ip-spend-title">IP reached · spend unlocks soon</h2>
         <p class="og-setup-lede">
           Your session is on the dedicated egress
           <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong>
           · ${esc(OFFLINERICH_DEDICATED_IP_META.isp)} · ${esc(OFFLINERICH_DEDICATED_IP_META.city)},
           ${esc(OFFLINERICH_DEDICATED_IP_META.country)}.
-          Card numbers stay blurred. Merchant spend unlocks
-          <strong>${esc(richguyIpSpendUnlockLabel())}</strong>.
+          Card numbers stay blurred until spend opens.
         </p>
-        <p class="og-setup-callout og-setup-heavy" aria-live="polite">
-          Spend unlock · <strong>${esc(richguyIpSpendUnlockLabel())}</strong><br />
-          <strong class="desk-api-countdown-value">${esc(countdown)}</strong>
+        <p class="og-setup-callout og-setup-heavy">
+          Start spending · <strong>${esc(richguyIpSpendUnlockLabel())}</strong>
         </p>
         <dl class="og-ip-meta">
           <div><dt>Crossmint</dt><dd>Attaching pay access</dd></div>
@@ -3555,7 +3550,7 @@ function richguyIpSpendHoldHtml() {
           Mixing another country or IP on first use can delay activation.
         </p>
         <p class="og-setup-note">
-          Do not attempt spend, send, or PAN reveal until the countdown ends.
+          Do not attempt spend, send, or PAN reveal before that time.
           Issue and fund remain available while Crossmint finishes attaching.
         </p>
         ${richguyBlockedMerchantsHtml()}
@@ -3848,7 +3843,12 @@ function startUnfreezeProcessWatch() {
         if (!deskTextFieldFocused()) render();
         return;
       }
-      if (offlinerichDedicatedIpCounting() || richguyIpSpendHoldActive()) {
+      if (richguyIpSpendHoldActive()) {
+        richguyNetworkHoldWasActive = true;
+        // Static unlock time on screen — do not remount every second.
+        return;
+      }
+      if (offlinerichDedicatedIpCounting()) {
         richguyNetworkHoldWasActive = true;
         try {
           syncCardStatuses();
