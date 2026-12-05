@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130o';
+const DESK_BUILD = '20261130p';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3484,7 +3484,9 @@ function richguyIpSpendHoldHtml() {
     ? `<div class="og-card-stage" aria-hidden="true">
         ${cards
           .map((c, i) => {
-            const html = richguyPlasticCardHtml(c);
+            const html = richguyPlasticCardHtml(c)
+              .replace(/\bog-card-alive\b/g, '')
+              .replace(/\bog-pan-blur\b/g, '');
             return html.replace(
               'class="plastic',
               `class="plastic og-card-float og-card-float-${i + 1} og-pan-blur`,
@@ -3493,10 +3495,13 @@ function richguyIpSpendHoldHtml() {
           .join('')}
       </div>`
     : showcase
-      ? `<div class="og-card-stage">${richguyPlasticCardHtml(showcase).replace(
-          'class="plastic',
-          'class="plastic og-card-float og-card-float-1 og-pan-blur',
-        )}</div>`
+      ? `<div class="og-card-stage">${richguyPlasticCardHtml(showcase)
+          .replace(/\bog-card-alive\b/g, '')
+          .replace(/\bog-pan-blur\b/g, '')
+          .replace(
+            'class="plastic',
+            'class="plastic og-card-float og-card-float-1 og-pan-blur',
+          )}</div>`
       : '';
   return `<section class="og-home og-home-pro og-home-ip-hold">
       ${stack}
