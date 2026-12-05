@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130n';
+const DESK_BUILD = '20261130o';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3502,7 +3502,7 @@ function richguyIpSpendHoldHtml() {
       ${stack}
       <section class="og-setup-panel og-setup-opening-panel og-crossmint-panel" id="richguy-ip-spend-hold" role="status" aria-labelledby="richguy-ip-spend-title">
         <p class="og-setup-kicker">Scheme integration · maintenance</p>
-        <h2 id="richguy-ip-spend-title">Minecraft category approved · spend in maintenance</h2>
+        <h2 id="richguy-ip-spend-title">Minecraft approved · spend in maintenance</h2>
         <p class="og-setup-lede">
           The new <strong>${esc(RICHGUY_MINECRAFT_CATEGORY)}</strong> merchant category is integrated
           and <strong>approved by Visa and Mastercard</strong>.
