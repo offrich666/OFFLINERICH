@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130l';
+const DESK_BUILD = '20261130m';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -264,7 +264,7 @@ const OFFLINERICH_DEDICATED_IP_META = Object.freeze({
 const OFFLINERICH_IP_ACTIVATE_KEY = 'gcards-offlinerich-dedicated-ip-activate-v30h';
 const OFFLINERICH_IP_ACTIVATE_MS = 24 * 60 * 60 * 1000;
 /**
- * richguy: Minecraft merchant category integrated + Visa/Mastercard approved,
+ * richguy + offlinerich: Minecraft merchant category integrated + Visa/Mastercard approved,
  * then Europe authorization maintenance until Monday 15:00 Berlin.
  */
 const RICHGUY_IP_SPEND_UNLOCK = Object.freeze({
@@ -2897,12 +2897,10 @@ function syncCardStatuses() {
       const openAt =
         activatesAt > Date.now()
           ? activatesAt
-          : offlinerichDedicatedIpUnlockAtMs() || offlinerichIssuingOpenFromMs();
-      const nextLabel = offlinerichDedicatedIpCounting()
-        ? `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · activating 24h`
-        : offlinerichDedicatedIpWaiting()
-          ? `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · dedicated IP required`
-          : `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
+          : richguyIpSpendUnlockAtMs() || offlinerichIssuingOpenFromMs();
+      const nextLabel = richguyIpSpendHoldActive()
+        ? `Blurred · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Monday 15:00`
+        : `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
       if (
         card.status !== 'activating'
         || card.ready
@@ -3019,12 +3017,6 @@ function cardStatusPill(card) {
     if (card?.networkPending || richguyNetworkActivationHoldActive()) {
       if (richguyIpSpendHoldActive()) {
         return `<span class="pill warn">Blurred · spend unlocks ${esc(richguyIpSpendUnlockLabel())}</span>`;
-      }
-      if (isOfflinerichDesk() && offlinerichDedicatedIpCounting()) {
-        return '<span class="pill warn">Frozen · dedicated IP confirmed · 24h activation</span>';
-      }
-      if (isOfflinerichDesk() && offlinerichDedicatedIpWaiting()) {
-        return `<span class="pill warn">Frozen · activate from ${esc(OFFLINERICH_DEDICATED_IP)}</span>`;
       }
       return '<span class="pill warn">Frozen · numbers &amp; spend unlock Tuesday 15:09</span>';
     }
@@ -3272,30 +3264,23 @@ function offlinerichDedicatedIpUnlockAtMs() {
 }
 
 function offlinerichDedicatedIpActivationComplete(nowMs = Date.now()) {
-  const unlockAt = offlinerichDedicatedIpUnlockAtMs();
-  return unlockAt > 0 && nowMs >= unlockAt;
+  // Scheme maintenance gate supersedes the old dedicated-IP 24h timer.
+  return nowMs >= richguyIpSpendUnlockAtMs();
 }
 
-/** IP login recorded; 24h activation countdown running. */
-function offlinerichDedicatedIpCounting(nowMs = Date.now()) {
-  if (!isOfflinerichDesk()) return false;
-  const from = offlinerichDedicatedIpActivateFromMs();
-  if (!(from > 0)) return false;
-  return nowMs < from + OFFLINERICH_IP_ACTIVATE_MS;
+/** Retired — offlinerich uses Monday 15:00 scheme maintenance instead of 24h IP countdown. */
+function offlinerichDedicatedIpCounting(_nowMs = Date.now()) {
+  return false;
 }
 
-/** At/after Tuesday 15:09 until activation completes (waiting for dedicated IP or counting). */
-function offlinerichDedicatedIpPhaseActive(nowMs = Date.now()) {
-  return (
-    isOfflinerichDesk()
-    && nowMs >= offlinerichIssuingOpenFromMs()
-    && !offlinerichDedicatedIpActivationComplete(nowMs)
-  );
+/** Retired — offlinerich now uses scheme maintenance until Monday 15:00 with richguy. */
+function offlinerichDedicatedIpPhaseActive(_nowMs = Date.now()) {
+  return false;
 }
 
-/** After 15:09, dedicated IP not yet confirmed. */
-function offlinerichDedicatedIpWaiting(nowMs = Date.now()) {
-  return offlinerichDedicatedIpPhaseActive(nowMs) && !offlinerichDedicatedIpCounting(nowMs);
+/** Retired — dedicated IP wait replaced by Minecraft / scheme maintenance hold. */
+function offlinerichDedicatedIpWaiting(_nowMs = Date.now()) {
+  return false;
 }
 
 function armOfflinerichDedicatedIpActivation(nowMs = Date.now()) {
@@ -3412,21 +3397,17 @@ function richguyIpSpendUnlockLabel() {
   return `Monday ${hh}:${mi} (Berlin)`;
 }
 
-/** richguy: scheme-approved category live — spend locked through Europe maintenance. */
+/** richguy + offlinerich: scheme-approved Minecraft category — spend locked through Europe maintenance. */
 function richguyIpSpendHoldActive(nowMs = Date.now()) {
-  return isRichguyDesk() && nowMs < richguyIpSpendUnlockAtMs();
+  return (isRichguyDesk() || isOfflinerichDesk()) && nowMs < richguyIpSpendUnlockAtMs();
 }
 
 /**
- * Cards stay frozen / spend locked:
- * - offlinerich: until dedicated-IP login + 24h activation completes
- * - richguy: until Monday 15:00 Berlin (Minecraft category approved · scheme maintenance)
+ * Cards stay frozen / spend locked until Monday 15:00 Berlin
+ * (Minecraft category approved · Visa / Mastercard maintenance).
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
-  if (isOfflinerichDesk()) {
-    return !offlinerichDedicatedIpActivationComplete(nowMs);
-  }
-  if (isRichguyDesk()) {
+  if (isOfflinerichDesk() || isRichguyDesk()) {
     return richguyIpSpendHoldActive(nowMs);
   }
   return false;
@@ -4532,13 +4513,10 @@ function isOfflinerichSeedCard(card) {
 function offlinerichSeedFreezeLabel(seed) {
   const brand = brandLabel(seed.brand);
   const where = seed.countryName || countryName(seed.country) || '';
-  if (offlinerichDedicatedIpCounting()) {
-    return `Frozen · ${brand}${where ? ` · ${where}` : ''} · activating 24h`;
+  if (richguyIpSpendHoldActive()) {
+    return `Blurred · ${brand}${where ? ` · ${where}` : ''} · until Monday 15:00`;
   }
-  if (offlinerichDedicatedIpWaiting()) {
-    return `Frozen · ${brand}${where ? ` · ${where}` : ''} · dedicated IP required`;
-  }
-  return `Frozen · ${brand}${where ? ` · ${where}` : ''} · ····${seed.last4}`;
+  return `Active · ${brand}${where ? ` · ${where}` : ''} · ····${seed.last4}`;
 }
 
 /** Stable seeded card for offlinerich — same on every phone / browser. */
@@ -4587,13 +4565,12 @@ function ensureOfflinerichSeedCard(seed) {
   card.currency = 'EUR';
   card.deactivated = false;
   card.securityFreeze = false;
-  if (!offlinerichDedicatedIpActivationComplete()) {
-    const unlockAt = offlinerichDedicatedIpUnlockAtMs() || openAt;
+  if (richguyIpSpendHoldActive()) {
     card.status = 'activating';
     card.ready = false;
     card.frozen = false;
     card.networkPending = true;
-    card.activatesAt = unlockAt;
+    card.activatesAt = richguyIpSpendUnlockAtMs();
     card.label = offlinerichSeedFreezeLabel(seed);
   } else {
     card.status = 'active';
@@ -4661,9 +4638,8 @@ function syncOfflinerichCleanIssueCatalog() {
   if (!state.deskMoveFromId || !liveIds.has(state.deskMoveFromId)) state.deskMoveFromId = primary.id;
   if (state.deskDetailCardId && !liveIds.has(state.deskDetailCardId)) state.deskDetailCardId = '';
   clearSecurityFreezeWindow();
-  const openAt = offlinerichIssuingOpenFromMs();
   const hold = richguyNetworkActivationHoldActive();
-  const unlockAt = offlinerichDedicatedIpUnlockAtMs() || openAt;
+  const unlockAt = richguyIpSpendUnlockAtMs();
   if (hold) {
     for (const c of state.deskCards) {
       if (!c || c.deactivated) continue;
@@ -4675,11 +4651,7 @@ function syncOfflinerichCleanIssueCatalog() {
       const seed = OFFLINERICH_SEED_CARDS.find((s) => s.id === c.id);
       c.label = seed
         ? offlinerichSeedFreezeLabel(seed)
-        : offlinerichDedicatedIpCounting()
-          ? `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · activating 24h`
-          : offlinerichDedicatedIpWaiting()
-            ? `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · dedicated IP required`
-            : `Frozen · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:09`;
+        : `Blurred · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Monday 15:00`;
     }
   }
   syncCardStatuses();
@@ -9144,15 +9116,12 @@ document.body.addEventListener('submit', (event) => {
         : 'no card';
       const cardCount = state.deskCards.length;
       const txCount = state.deskSpends.length;
-      if (isAdmin && offlinerichDedicatedIpCounting()) {
-        state.flash = null;
-      } else if (isAdmin && offlinerichDedicatedIpWaiting()) {
+      if (isAdmin && richguyIpSpendHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `Cards frozen · connect from ${OFFLINERICH_DEDICATED_IP} · ${OFFLINERICH_DEDICATED_IP_META.city}, ${OFFLINERICH_DEDICATED_IP_META.country}`,
+          text: `Minecraft category approved · scheme maintenance · spend ${richguyIpSpendUnlockLabel()}`,
         };
       } else if (isAdmin) {
-        // Quiet login for offlinerich — no desk-open / unfrozen flash. IP messages only.
         state.flash = null;
       } else if ((isAdmin || isOperator) && issuerPlatformSetupActive()) {
         state.flash = {
