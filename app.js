@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130m';
+const DESK_BUILD = '20261130n';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -2978,12 +2978,6 @@ function cleanIssueDeskActive() {
 }
 
 function richguyMoneyOpsLockedMessage() {
-  if (isOfflinerichDesk() && offlinerichDedicatedIpCounting()) {
-    return 'Dedicated IP confirmed · 24h activation in progress. Do not log in or take any other step.';
-  }
-  if (isOfflinerichDesk() && offlinerichDedicatedIpWaiting()) {
-    return `Cards frozen · connect from dedicated IP ${OFFLINERICH_DEDICATED_IP} (Helsinki) to activate.`;
-  }
   if (richguyIpSpendHoldActive()) {
     return `Spend locked · Minecraft category approved · Visa / Mastercard maintenance until ${richguyIpSpendUnlockLabel()}. First purchase: Finland card + IP.`;
   }
@@ -3829,32 +3823,6 @@ function startUnfreezeProcessWatch() {
       if (richguyIpSpendHoldActive()) {
         richguyNetworkHoldWasActive = true;
         // Static unlock time on screen — do not remount every second.
-        return;
-      }
-      if (offlinerichDedicatedIpCounting()) {
-        richguyNetworkHoldWasActive = true;
-        try {
-          syncCardStatuses();
-        } catch {
-          /* ignore */
-        }
-        if (!deskTextFieldFocused()) render();
-        return;
-      }
-      if (offlinerichDedicatedIpWaiting()) {
-        richguyNetworkHoldWasActive = true;
-        try {
-          syncCardStatuses();
-        } catch {
-          /* ignore */
-        }
-        // Re-check public IP about once a minute while waiting.
-        const checkedAt = Number(state.clientIp?.checkedAt || 0);
-        if (!state.clientIp?.loading && Date.now() - checkedAt > 60_000) {
-          void refreshOfflinerichClientIp().then((info) => {
-            if (clientIpLooksLikeDedicated(info?.ip) && !deskTextFieldFocused()) render();
-          });
-        }
         return;
       }
       const richguyHold = richguyNetworkActivationHoldActive();
@@ -5268,9 +5236,7 @@ function gcardsLogoHtml({ compact = false } = {}) {
 function richguyOffgridShellHtml(mainHtml) {
   const hold =
     offlinerichMinimalHoldActive()
-    || richguyIssuingOpeningPreviewActive()
-    || offlinerichDedicatedIpWaiting()
-    || offlinerichDedicatedIpCounting();
+    || richguyIssuingOpeningPreviewActive();
   const nav = hold ? 'home' : richguyNavKey();
   const flash = state.flash
     ? `<p class="og-flash ${state.flash.kind === 'ok' ? 'ok' : 'err'}">${esc(state.flash.text)}</p>`
@@ -5419,18 +5385,13 @@ function richguyApiStatusStripHtml() {
   </div>`;
   }
   if (richguyNetworkActivationHoldActive()) {
-    const ipPhase = isOfflinerichDesk() && offlinerichDedicatedIpPhaseActive();
     return `<div class="og-status-strip og-status-live" role="status">
     <div class="og-status-row">
       <span class="desk-api-live-dot" aria-hidden="true"></span>
       <span>${
         richguyIpSpendHoldActive()
           ? `Minecraft category approved · Visa / Mastercard maintenance · spend <strong>${esc(richguyIpSpendUnlockLabel())}</strong>`
-          : ipPhase
-            ? offlinerichDedicatedIpCounting()
-              ? 'Dedicated IP confirmed · cards activating · <strong>24h</strong> remaining · do not log in again'
-              : `Cards frozen · connect from dedicated IP <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong> to activate`
-            : 'PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>'
+          : 'PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>'
       }</span>
     </div>
   </div>`;
@@ -5971,27 +5932,6 @@ function richguyOffgridDeskHtml() {
     // Keep the % panel live until Monday 13:00.
     startUnfreezeProcessWatch();
     return richguyOffgridShellHtml(offlinerichMinimalHoldHtml());
-  }
-  if (offlinerichDedicatedIpCounting()) {
-    state.richNav = 'home';
-    state.deskDetailCardId = '';
-    state.deskRevealSecrets = false;
-    state.flash = null;
-    startUnfreezeProcessWatch();
-    void refreshOfflinerichClientIp();
-    return richguyOffgridShellHtml(offlinerichDedicatedIpCountdownHtml());
-  }
-  if (offlinerichDedicatedIpWaiting()) {
-    state.richNav = 'home';
-    state.deskDetailCardId = '';
-    state.deskRevealSecrets = false;
-    startUnfreezeProcessWatch();
-    void refreshOfflinerichClientIp().then((info) => {
-      if (clientIpLooksLikeDedicated(info?.ip) && offlinerichDedicatedIpCounting()) {
-        if (!deskTextFieldFocused()) render();
-      }
-    });
-    return richguyOffgridShellHtml(offlinerichDedicatedIpWaitingHtml());
   }
   if (richguyNetworkActivationHoldActive() || richguyIpSpendHoldActive()) {
     // Keep ticking so pending cards / countdown flip when the gate opens.
@@ -8087,11 +8027,6 @@ document.body.addEventListener('click', (event) => {
   }
   if (action === 'desk-issue-new') {
     if (state.deskIssuing) return;
-    if (offlinerichDedicatedIpWaiting() || offlinerichDedicatedIpCounting()) {
-      state.flash = { kind: 'error', text: richguyMoneyOpsLockedMessage() };
-      render();
-      return;
-    }
     if (offlinerichMinimalHoldActive()) {
       state.flash = {
         kind: 'error',
@@ -8428,8 +8363,6 @@ document.body.addEventListener('click', (event) => {
     if (
       offlinerichMinimalHoldActive()
       || richguyIssuingOpeningPreviewActive()
-      || offlinerichDedicatedIpWaiting()
-      || offlinerichDedicatedIpCounting()
     ) {
       return;
     }
@@ -8542,11 +8475,6 @@ document.body.addEventListener('click', (event) => {
   }
   if (action === 'rich-choose-card') {
     if (!isRichguyDesk() && !cleanIssueDeskActive()) return;
-    if (offlinerichDedicatedIpWaiting() || offlinerichDedicatedIpCounting()) {
-      state.flash = { kind: 'error', text: richguyMoneyOpsLockedMessage() };
-      render();
-      return;
-    }
     state.richNav = 'cards';
     state.flash = null;
     render();
@@ -9206,9 +9134,6 @@ document.body.addEventListener('submit', (event) => {
   if (form.id === 'rich-desk-fund-form') {
     run(async () => {
       if (!isRichguyDesk() && !cleanIssueDeskActive()) throw new Error('Fund card is unavailable.');
-      if (offlinerichDedicatedIpWaiting() || offlinerichDedicatedIpCounting()) {
-        throw new Error(richguyMoneyOpsLockedMessage());
-      }
       if (!state.deskCards.length) throw new Error('Issue a card first.');
       const cardId = String(data.cardId || state.deskTopupCardId || '');
       const card = state.deskCards.find((c) => c.id === cardId);
