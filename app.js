@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130k';
+const DESK_BUILD = '20261130l';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -264,17 +264,18 @@ const OFFLINERICH_DEDICATED_IP_META = Object.freeze({
 const OFFLINERICH_IP_ACTIVATE_KEY = 'gcards-offlinerich-dedicated-ip-activate-v30h';
 const OFFLINERICH_IP_ACTIVATE_MS = 24 * 60 * 60 * 1000;
 /**
- * richguy: dedicated IP reached — spend locked until Saturday 14:30 Berlin (~24h window).
- * Crossmint access is being attached with a €10k–€100k daily pay limit.
+ * richguy: Minecraft merchant category integrated + Visa/Mastercard approved,
+ * then Europe authorization maintenance until Monday 15:00 Berlin.
  */
 const RICHGUY_IP_SPEND_UNLOCK = Object.freeze({
   year: 2026,
   month: 12,
-  day: 5,
-  hour: 14,
-  minute: 30,
+  day: 7,
+  hour: 15,
+  minute: 0,
   second: 0,
 });
+const RICHGUY_MINECRAFT_CATEGORY = 'Minecraft / gaming digital goods';
 const RICHGUY_CROSSMINT_KEY_ID = 'Cm103092-m932....';
 const RICHGUY_CROSSMINT_DAILY_MIN = '€10,000';
 const RICHGUY_CROSSMINT_DAILY_MAX = '€100,000';
@@ -2986,7 +2987,7 @@ function richguyMoneyOpsLockedMessage() {
     return `Cards frozen · connect from dedicated IP ${OFFLINERICH_DEDICATED_IP} (Helsinki) to activate.`;
   }
   if (richguyIpSpendHoldActive()) {
-    return `Spend locked · dedicated IP reached · wait until ${richguyIpSpendUnlockLabel()}. Use Finland card + IP on first purchase.`;
+    return `Spend locked · Minecraft category approved · Visa / Mastercard maintenance until ${richguyIpSpendUnlockLabel()}. First purchase: Finland card + IP.`;
   }
   return 'Send and spend locked until Tuesday 15:09 — Visa / Mastercard offline. You can still fund cards.';
 }
@@ -3408,10 +3409,10 @@ function richguyIpSpendUnlockLabel() {
   const t = RICHGUY_IP_SPEND_UNLOCK;
   const hh = String(t.hour).padStart(2, '0');
   const mi = String(t.minute).padStart(2, '0');
-  return `Saturday ${hh}:${mi} (Berlin)`;
+  return `Monday ${hh}:${mi} (Berlin)`;
 }
 
-/** richguy: IP confirmed — wait until Saturday ~14:30 Berlin before spend. */
+/** richguy: scheme-approved category live — spend locked through Europe maintenance. */
 function richguyIpSpendHoldActive(nowMs = Date.now()) {
   return isRichguyDesk() && nowMs < richguyIpSpendUnlockAtMs();
 }
@@ -3419,7 +3420,7 @@ function richguyIpSpendHoldActive(nowMs = Date.now()) {
 /**
  * Cards stay frozen / spend locked:
  * - offlinerich: until dedicated-IP login + 24h activation completes
- * - richguy: until Saturday 14:30 Berlin (IP reached · Crossmint attaching)
+ * - richguy: until Monday 15:00 Berlin (Minecraft category approved · scheme maintenance)
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
   if (isOfflinerichDesk()) {
@@ -3497,7 +3498,7 @@ function richguyBlockedMerchantsHtml() {
     </div>`;
 }
 
-/** richguy: IP reached · Crossmint attaching · spend wait · blurred cards (no live countdown). */
+/** richguy: Minecraft category approved · scheme maintenance · blurred cards (no live countdown). */
 function richguyIpSpendHoldHtml() {
   const showcase =
     state.deskCards.find((c) => c.id === state.deskSelectedCardId)
@@ -3525,33 +3526,34 @@ function richguyIpSpendHoldHtml() {
   return `<section class="og-home og-home-pro og-home-ip-hold">
       ${stack}
       <section class="og-setup-panel og-setup-opening-panel og-crossmint-panel" id="richguy-ip-spend-hold" role="status" aria-labelledby="richguy-ip-spend-title">
-        <p class="og-setup-kicker">Dedicated IP · spend activation</p>
-        <h2 id="richguy-ip-spend-title">IP reached · spend unlocks soon</h2>
+        <p class="og-setup-kicker">Scheme integration · maintenance</p>
+        <h2 id="richguy-ip-spend-title">Minecraft category approved · spend in maintenance</h2>
         <p class="og-setup-lede">
-          Your session is on the dedicated egress
-          <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong>
-          · ${esc(OFFLINERICH_DEDICATED_IP_META.isp)} · ${esc(OFFLINERICH_DEDICATED_IP_META.city)},
-          ${esc(OFFLINERICH_DEDICATED_IP_META.country)}.
-          Card numbers stay blurred until spend opens.
+          The new <strong>${esc(RICHGUY_MINECRAFT_CATEGORY)}</strong> merchant category is integrated
+          and <strong>approved by Visa and Mastercard</strong>.
+          Europe authorization rails are now in a scheduled maintenance window, so live spend stays locked.
         </p>
         <p class="og-setup-callout og-setup-heavy">
           Start spending · <strong>${esc(richguyIpSpendUnlockLabel())}</strong>
         </p>
         <dl class="og-ip-meta">
-          <div><dt>Crossmint</dt><dd>Attaching pay access</dd></div>
-          <div><dt>API key ID</dt><dd class="og-mono">${esc(RICHGUY_CROSSMINT_KEY_ID)}</dd></div>
+          <div><dt>Category</dt><dd>${esc(RICHGUY_MINECRAFT_CATEGORY)}</dd></div>
+          <div><dt>Visa</dt><dd>Approved</dd></div>
+          <div><dt>Mastercard</dt><dd>Approved</dd></div>
+          <div><dt>Status</dt><dd>Authorization maintenance</dd></div>
+          <div><dt>Dedicated IP</dt><dd class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)} · Helsinki</dd></div>
+          <div><dt>Crossmint</dt><dd class="og-mono">${esc(RICHGUY_CROSSMINT_KEY_ID)}</dd></div>
           <div><dt>Daily limit</dt><dd>${esc(RICHGUY_CROSSMINT_DAILY_MIN)} – ${esc(RICHGUY_CROSSMINT_DAILY_MAX)}</dd></div>
           <div><dt>First use</dt><dd>Finland card + Finland IP only</dd></div>
         </dl>
         <p class="og-setup-callout og-finland-caution">
           <strong>First purchase caution.</strong>
-          Use a <strong>Finland-issued card</strong> and browse from the
+          After maintenance ends, use a <strong>Finland-issued card</strong> from the
           <strong>Finland dedicated IP</strong> on the first authorization.
-          Mixing another country or IP on first use can delay activation.
         </p>
         <p class="og-setup-note">
-          Do not attempt spend, send, or PAN reveal before that time.
-          Issue and fund remain available while Crossmint finishes attaching.
+          Do not attempt spend, send, or PAN reveal during scheme maintenance.
+          Issue and fund remain available while Crossmint pay access finishes attaching.
         </p>
         ${richguyBlockedMerchantsHtml()}
       </section>
@@ -5451,7 +5453,7 @@ function richguyApiStatusStripHtml() {
       <span class="desk-api-live-dot" aria-hidden="true"></span>
       <span>${
         richguyIpSpendHoldActive()
-          ? `IP reached · spend locked · Crossmint attaching · unlock <strong>${esc(richguyIpSpendUnlockLabel())}</strong>`
+          ? `Minecraft category approved · Visa / Mastercard maintenance · spend <strong>${esc(richguyIpSpendUnlockLabel())}</strong>`
           : ipPhase
             ? offlinerichDedicatedIpCounting()
               ? 'Dedicated IP confirmed · cards activating · <strong>24h</strong> remaining · do not log in again'
@@ -9160,7 +9162,7 @@ document.body.addEventListener('submit', (event) => {
       } else if (isOperator && richguyIpSpendHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `IP reached · spend locked until ${richguyIpSpendUnlockLabel()} · Crossmint attaching`,
+          text: `Minecraft category approved · scheme maintenance · spend ${richguyIpSpendUnlockLabel()}`,
         };
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
