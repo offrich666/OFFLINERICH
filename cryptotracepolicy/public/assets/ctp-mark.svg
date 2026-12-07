@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="CryptoTracepolicy mark">
+  <rect width="64" height="64" rx="14" fill="#0E151C"/>
+  <path d="M18 34.5c0-8.01 6.49-14.5 14.5-14.5S47 26.49 47 34.5" stroke="#0D7377" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M22.5 34.5c0-5.523 4.477-10 10-10s10 4.477 10 10" stroke="#EEF1F4" stroke-width="2.4" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="32.5" cy="34.5" r="3.25" fill="#0D7377"/>
+  <path d="M32.5 37.75V46" stroke="#EEF1F4" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M27 46h11" stroke="#EEF1F4" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M14 22l4.5-3.5L23 22" stroke="#5A6A75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M41 22l4.5-3.5L50 22" stroke="#5A6A75" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
