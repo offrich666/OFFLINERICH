@@ -96,6 +96,11 @@ export function CaseReviewForm() {
         }
         setReferenceId(data.referenceId);
         setForm(initialState);
+        window.requestAnimationFrame(() => {
+          document
+            .getElementById("case-review-success")
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
       } catch {
         setError("Network error while submitting your case review.");
       }
@@ -288,7 +293,11 @@ export function CaseReviewForm() {
             </p>
           ) : null}
           {referenceId ? (
-            <p className="mt-4 rounded-xl border border-accent/30 bg-white/70 px-4 py-3 text-sm text-ink">
+            <p
+              id="case-review-success"
+              role="status"
+              className="mt-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-4 text-sm text-ink"
+            >
               Case review received. Reference ID:{" "}
               <span className="font-mono font-medium">{referenceId}</span>
             </p>

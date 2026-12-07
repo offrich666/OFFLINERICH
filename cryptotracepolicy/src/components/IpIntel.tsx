@@ -42,7 +42,15 @@ export function IpIntel() {
         if (cancelled) return;
         if (data.ip) {
           setVisitorIp(data.ip);
-          setIp((current) => current || data.ip || "");
+          // Skip loopback autofill so clients can type a suspect IP without
+          // accidentally concatenating onto 127.0.0.1 in local previews.
+          const isLoopback =
+            data.ip === "127.0.0.1" ||
+            data.ip === "::1" ||
+            data.ip.startsWith("127.");
+          if (!isLoopback) {
+            setIp((current) => current || data.ip || "");
+          }
         }
       })
       .catch(() => {
@@ -139,6 +147,7 @@ export function IpIntel() {
                 placeholder="e.g. 1.1.1.1"
                 value={ip}
                 onChange={(event) => setIp(event.target.value)}
+                onFocus={(event) => event.currentTarget.select()}
                 autoComplete="off"
                 spellCheck={false}
               />
