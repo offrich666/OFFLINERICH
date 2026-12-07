@@ -1,7 +1,6 @@
 const rows = [
   { item: "Case review", value: "Free" },
   { item: "Tracing & evidence file", value: "No upfront charge" },
-  { item: "IP Intel enrichment", value: "Included in active cases" },
   { item: "Claims & representation", value: "No upfront charge" },
   { item: "If funds are recovered", value: "Agreed success fee" },
   { item: "If nothing is recovered", value: "Nothing to pay" },

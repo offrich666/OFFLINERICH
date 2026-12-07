@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: "Who we are",
-    body: "CryptoTracepolicy (CTP) provides crypto and bank fraud recovery support, including case review, blockchain tracing, card chargebacks, authorised push payment claims, IP intelligence enrichment, exchange and bank liaison, and structured claims assistance. We are not a law firm unless a specific engagement with a licensed partner firm is confirmed in writing.",
+    body: "CryptoTracepolicy (CTP) provides fraud recovery support, including case review, blockchain tracing, card chargebacks, authorised push payment claims, exchange and bank liaison, and structured claims assistance. We are not a law firm unless a specific engagement with a licensed partner firm is confirmed in writing.",
   },
   {
     title: "Confidentiality",
@@ -18,7 +18,7 @@ const sections = [
   },
   {
     title: "Evidence you should provide",
-    body: "Useful materials include bank or card statements, merchant descriptors, wallet addresses, transaction IDs, payment references, suspect IP addresses, screenshots, emails, and chat logs. Never send seed phrases, private keys, wallet passwords, or remote-access credentials.",
+    body: "Useful materials include bank or card statements, payment references, screenshots, emails, and chat logs. Never send seed phrases, private keys, wallet passwords, or remote-access credentials.",
   },
   {
     title: "Fees",
@@ -27,10 +27,6 @@ const sections = [
   {
     title: "No guarantees",
     body: "Recovery is not guaranteed. Outcomes depend on payment method, timing, destination of funds, cooperation from third parties, and jurisdictional factors. Anyone promising a certain full recovery is not following CTP standards.",
-  },
-  {
-    title: "IP Intel tool",
-    body: "The public IP Intel tool is provided to help clients gather preliminary infrastructure context. Lookup results may come from third-party data sources and should be verified before formal submission to banks or authorities. Attaching an IP to a case review does not by itself open a paid engagement.",
   },
   {
     title: "Communications",

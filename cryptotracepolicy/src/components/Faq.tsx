@@ -4,10 +4,6 @@ import { useState } from "react";
 
 const faqs = [
   {
-    q: "Can CTP help with bank and card losses, not only crypto?",
-    a: "Yes. Many fraud cases involve card deposits, bank transfers, or open-banking payments into a scam platform. We pursue chargebacks, authorised push payment claims, and bank liaison alongside any on-chain tracing.",
-  },
-  {
     q: "Is it possible to get money back from a crypto scam?",
     a: "Sometimes. Outcomes depend on how you paid, how much time has passed, and where the funds ended up. Card and bank payments can often be disputed, and crypto that reaches a regulated exchange can sometimes be frozen. Our first review tells you honestly whether your case is worth pursuing.",
   },
@@ -16,16 +12,12 @@ const faqs = [
     a: "There is no upfront fee. We work on a success fee only: an agreed percentage of the funds actually returned to you, confirmed in writing before any work begins. If nothing is recovered, you pay nothing.",
   },
   {
-    q: "How does IP Intel help a case?",
-    a: "Suspect IPs from login alerts, emails, or platform messages can reveal hosting providers, ASN ownership, and likely geography. That context strengthens exchange freeze requests, bank disputes, and police reports when paired with payment evidence.",
-  },
-  {
     q: "How long does recovery take?",
-    a: "Card disputes can resolve in weeks. Bank APP claims and exchange freezes can take several months. We give you a realistic timeline after the case review and update you at each stage.",
+    a: "Card disputes can resolve in weeks. Exchange freezes and multi-jurisdiction claims can take several months. We give you a realistic timeline after the case review and update you at each stage.",
   },
   {
     q: "Which documents should I prepare?",
-    a: "Bank or card statements, merchant descriptors, wallet addresses and transaction IDs, suspect IPs if you have them, screenshots of the platform, and chats or emails with the people involved. Never send passwords or seed phrases.",
+    a: "Bank or card statements showing payments, screenshots of the platform, and any emails or chat messages with the people involved. Never send us passwords or seed phrases.",
   },
   {
     q: "Do I still need to report the scam to the police?",
@@ -33,7 +25,7 @@ const faqs = [
   },
   {
     q: "Will my information be kept confidential?",
-    a: "Yes. Case details are shared only with the parties needed to pursue your claim, such as your bank, the exchanges involved, legal partners, or the authorities, and only with your agreement. See our client policy for details.",
+    a: "Yes. Case details are shared only with the parties needed to pursue your claim, such as your bank, the exchanges involved, legal partners, or the authorities, and only with your agreement.",
   },
 ];
 

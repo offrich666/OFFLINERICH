@@ -6,13 +6,7 @@ export type CaseReviewPayload = {
   lossType?: string;
   lossAmount?: string;
   paymentMethod?: string;
-  bankName?: string;
   summary: string;
-  walletAddresses?: string;
-  txIds?: string;
-  suspectIps?: string;
-  attachedVisitorIp?: string;
-  ipReport?: string;
 };
 
 export type StoredCase = CaseReviewPayload & {

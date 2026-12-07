@@ -1,33 +1,12 @@
 import Link from "next/link";
 import { Hero } from "@/components/Hero";
 import { Metrics } from "@/components/Metrics";
-
-const pathways = [
-  {
-    href: "/services",
-    label: "01",
-    title: "Crypto recovery",
-    body: "Fake exchanges, blocked withdrawals, pig-butchering schemes, and on-chain tracing to regulated venues.",
-  },
-  {
-    href: "/bank-recovery",
-    label: "02",
-    title: "Bank & card losses",
-    body: "Chargebacks, authorised push payment claims, and bank liaison when funds left by card or transfer.",
-  },
-  {
-    href: "/ip-intel",
-    label: "03",
-    title: "IP intelligence",
-    body: "Look up suspect IPs, copy a dossier, and attach infrastructure evidence to your case file.",
-  },
-  {
-    href: "/process",
-    label: "04",
-    title: "How recovery works",
-    body: "A structured path from confidential review to claims, freezes, and settlement.",
-  },
-];
+import { Process } from "@/components/Process";
+import { Services } from "@/components/Services";
+import { Fees } from "@/components/Fees";
+import { Safeguards } from "@/components/Safeguards";
+import { Offices } from "@/components/Offices";
+import { Faq } from "@/components/Faq";
 
 export default function Home() {
   return (
@@ -35,42 +14,85 @@ export default function Home() {
       <Hero />
       <Metrics />
 
-      <section className="section">
+      <section className="section pb-0">
         <div className="section-inner">
-          <p className="eyebrow">Start here</p>
+          <p className="eyebrow">Process</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            Choose the recovery path that matches your loss.
+            A structured path from loss to recovery.
           </h2>
-          <div className="mt-12 grid gap-5 md:grid-cols-2">
-            {pathways.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="group border border-line bg-white/70 p-6 transition hover:border-accent/40 hover:bg-white"
-              >
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
-                  {item.label}
-                </p>
-                <h3 className="mt-3 text-xl font-semibold text-ink group-hover:text-accent">
-                  {item.title}
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-mist">{item.body}</p>
-                <p className="mt-5 font-mono text-xs uppercase tracking-[0.12em] text-ink/60">
-                  Open page →
-                </p>
-              </Link>
-            ))}
-          </div>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-mist md:text-lg">
+            Recovering funds from fraud is slow, technical work. We handle it
+            methodically, with a clear record at every stage, and with you
+            informed throughout.
+          </p>
+        </div>
+      </section>
+      <Process />
 
-          <div className="mt-12 flex flex-wrap gap-3 border-t border-line pt-10">
+      <section className="section pb-0">
+        <div className="section-inner">
+          <p className="eyebrow">Services</p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+            Specialists in investment fraud and crypto scams.
+          </h2>
+        </div>
+      </section>
+      <Services />
+
+      <section className="section pb-0">
+        <div className="section-inner">
+          <p className="eyebrow">Fees</p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+            No upfront fees. Success fee only.
+          </h2>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-mist md:text-lg">
+            Victims of fraud should not have to pay again to pursue their own
+            money. We are paid an agreed percentage of funds actually returned
+            to you.
+          </p>
+        </div>
+      </section>
+      <Fees />
+
+      <Safeguards />
+
+      <section className="section pb-0">
+        <div className="section-inner">
+          <p className="eyebrow">Offices</p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+            Founded in the United Kingdom. Working across 12 countries.
+          </h2>
+        </div>
+      </section>
+      <Offices />
+
+      <section className="section pb-0">
+        <div className="section-inner">
+          <p className="eyebrow">FAQ</p>
+          <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
+            What clients ask us first.
+          </h2>
+        </div>
+      </section>
+      <Faq />
+
+      <section className="section">
+        <div className="section-inner flex flex-col gap-6 border-t border-line pt-12 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+              Request a confidential case review.
+            </h2>
+            <p className="mt-3 text-mist">
+              Tell us what happened. A case officer will review the details and
+              contact you with an honest assessment. No charge and no obligation.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
             <Link href="/case-review" className="cta-button">
               Request a case review
             </Link>
             <Link href="/fees" className="ghost-button">
               Fees &amp; safeguards
-            </Link>
-            <Link href="/faq" className="ghost-button">
-              FAQ
             </Link>
           </div>
         </div>

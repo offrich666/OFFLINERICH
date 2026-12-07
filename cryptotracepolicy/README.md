@@ -22,4 +22,4 @@ npm run build
 npm run start
 ```
 
-API routes: `POST /api/ip-lookup`, `GET /api/visitor-ip`, `POST /api/case-review`.
+API route: `POST /api/case-review`.

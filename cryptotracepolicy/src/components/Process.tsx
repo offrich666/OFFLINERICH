@@ -2,22 +2,22 @@ const steps = [
   {
     n: "01",
     title: "Confidential case review",
-    body: "Share what happened. A case officer reviews statements, wallets, bank payments, chats, and payment rails, then tells you plainly whether recovery is realistic.",
+    body: "You tell us what happened. A case officer reviews your account, transaction records, and correspondence, and tells you plainly whether there is a realistic route to recovery.",
   },
   {
     n: "02",
-    title: "Tracing and IP evidence",
-    body: "We map fund flows across wallets, exchanges, cards, and processors, and enrich the file with IP intelligence from platforms, emails, and login trails.",
+    title: "Tracing and evidence",
+    body: "We follow the flow of funds across wallets, exchanges, and payment processors, and assemble a structured evidence file that banks, exchanges, and authorities can act on.",
   },
   {
     n: "03",
     title: "Claims and representation",
-    body: "Acting as your intermediary, we pursue disputes, chargebacks, exchange freezes, and refund claims with banks, legal partners, and authorities when required.",
+    body: "Acting as your intermediary, we file disputes and refund claims, engage the exchanges and payment providers involved, and coordinate with legal partners and law enforcement where required.",
   },
   {
     n: "04",
     title: "Resolution and settlement",
-    body: "Recovered funds return to an account in your name. Our success fee, agreed in writing at intake, is only due after you receive funds.",
+    body: "Recovered funds are returned to an account in your own name. Our success fee, agreed in writing at the start, is only due once you have received funds.",
   },
 ];
 

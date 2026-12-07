@@ -6,18 +6,18 @@ const services = [
   },
   {
     n: "02",
-    title: "Blockchain tracing reports",
-    body: "Forensic analysis of on-chain transactions to identify destinations, receiving exchanges, and freeze opportunities.",
+    title: "Card and bank transfer disputes",
+    body: "Chargeback and authorised push payment claims for deposits made by card or bank transfer to fraudulent merchants and intermediaries.",
   },
   {
     n: "03",
-    title: "IP and infrastructure intel",
-    body: "Lookup and correlation of suspect IPs, hosting providers, and geolocation signals that strengthen exchange and law-enforcement reports.",
+    title: "Blockchain tracing reports",
+    body: "Forensic analysis of on-chain transactions to identify where funds went, which exchanges received them, and whether they can be frozen.",
   },
   {
     n: "04",
     title: "Romance and relationship scams",
-    body: "Long-con pig-butchering schemes where trust is built over weeks before victims are steered into fake platforms.",
+    body: "Long-con pig-butchering schemes in which a contact builds trust over weeks before steering the victim into a fake platform.",
   },
   {
     n: "05",
@@ -27,7 +27,7 @@ const services = [
   {
     n: "06",
     title: "Authority and legal liaison",
-    body: "Preparing packs for police and regulators, and working with partner firms when civil action or freezing orders are appropriate.",
+    body: "Preparing reports for police and regulators, and working with partner law firms when civil action or asset freezing orders are appropriate.",
   },
 ];
 

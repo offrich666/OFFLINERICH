@@ -12,69 +12,77 @@ export function Hero() {
               alt=""
               width={56}
               height={56}
-              className="rounded-[14px] shadow-[0_16px_40px_rgba(14,21,28,0.18)]"
+              className="rounded-[14px] shadow-[0_16px_40px_rgba(16,24,32,0.16)]"
             />
             <div>
               <p className="text-3xl font-semibold tracking-tight text-ink md:text-4xl">
                 CryptoTracepolicy
               </p>
               <p className="mt-1 font-mono text-xs uppercase tracking-[0.18em] text-accent">
-                CTP · crypto &amp; bank recovery
+                CTP · fraud recovery
               </p>
             </div>
           </div>
 
           <h1 className="rise rise-delay-1 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight text-ink md:text-6xl">
-            Recover crypto and bank losses with forensic precision.
+            Lost funds to a fraudulent platform? We pursue them back.
           </h1>
 
           <p className="rise rise-delay-2 mt-6 max-w-xl text-lg leading-relaxed text-mist md:text-xl">
-            CTP traces stolen crypto, pursues card chargebacks and bank-transfer
-            refunds, and builds IP-backed evidence files for exchanges, banks, and
-            authorities.
+            We act for investors deceived by fake crypto exchanges, trading
+            brokers, and investment schemes — tracing funds and pursuing refunds
+            through banks, exchanges, and authorities.
           </p>
 
           <div className="rise rise-delay-3 mt-9 flex flex-wrap items-center gap-3">
             <Link href="/case-review" className="cta-button">
               Request a case review
             </Link>
-            <Link href="/bank-recovery" className="ghost-button">
-              Bank recovery
-            </Link>
-            <Link href="/ip-intel" className="ghost-button">
-              Run IP Intel
+            <Link href="/process" className="ghost-button">
+              How recovery works
             </Link>
           </div>
+
+          <p className="rise rise-delay-4 mt-6 text-sm text-mist">
+            No upfront fees. You pay only if funds are recovered.
+          </p>
         </div>
 
         <div className="rise rise-delay-4 relative min-h-[300px] overflow-hidden border border-line bg-ink text-limestone md:min-h-[380px]">
           <div
-            className="absolute inset-0 opacity-90"
+            className="absolute inset-0 opacity-95"
             style={{
               background:
-                "radial-gradient(circle at 30% 20%, rgba(13,115,119,0.45), transparent 45%), radial-gradient(circle at 80% 70%, rgba(238,241,244,0.12), transparent 40%), linear-gradient(160deg, #0e151c, #16303a 55%, #0e151c)",
+                "radial-gradient(circle at 28% 18%, rgba(201,162,39,0.28), transparent 48%), radial-gradient(circle at 82% 72%, rgba(246,247,249,0.08), transparent 42%), linear-gradient(160deg, #101820, #162030 55%, #101820)",
             }}
           />
-          <div className="scan-bar absolute inset-0" />
           <div className="relative z-10 flex h-full flex-col justify-between p-6 md:p-8">
             <div>
               <p className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-accent-soft">
                 Recovery desk
               </p>
               <p className="mt-3 max-w-sm text-2xl font-medium leading-snug">
-                Crypto trails. Bank disputes. Suspect IPs.
+                Confidential review. Structured claims. Success-fee only.
               </p>
             </div>
-            <div className="grid gap-3 font-mono text-xs text-limestone/80 sm:grid-cols-2">
-              <div className="border border-white/10 bg-white/5 px-3 py-3">
-                <p className="text-limestone/50">Crypto path</p>
-                <p className="mt-1 text-sm text-limestone">Trace → Freeze → Claim</p>
-              </div>
-              <div className="border border-white/10 bg-white/5 px-3 py-3">
-                <p className="text-limestone/50">Bank path</p>
-                <p className="mt-1 text-sm text-limestone">Dispute → APP → Refund</p>
-              </div>
-            </div>
+            <ol className="grid gap-3 font-mono text-xs text-limestone/85 sm:grid-cols-2">
+              <li className="border border-white/10 bg-white/5 px-3 py-3">
+                <p className="text-limestone/50">01 · Intake</p>
+                <p className="mt-1 text-sm text-limestone">Confidential review</p>
+              </li>
+              <li className="border border-white/10 bg-white/5 px-3 py-3">
+                <p className="text-limestone/50">02 · Tracing</p>
+                <p className="mt-1 text-sm text-limestone">Funds flow mapped</p>
+              </li>
+              <li className="border border-white/10 bg-white/5 px-3 py-3">
+                <p className="text-limestone/50">03 · Claims</p>
+                <p className="mt-1 text-sm text-limestone">Disputes filed</p>
+              </li>
+              <li className="border border-white/10 bg-white/5 px-3 py-3">
+                <p className="text-limestone/50">04 · Settlement</p>
+                <p className="mt-1 text-sm text-limestone">Funds returned</p>
+              </li>
+            </ol>
           </div>
         </div>
       </div>

@@ -5,7 +5,7 @@ import { CaseReviewForm } from "@/components/CaseReviewForm";
 export const metadata: Metadata = {
   title: "Request a case review",
   description:
-    "Submit a confidential CryptoTracepolicy case review for crypto fraud or bank and card losses. No fee and no obligation.",
+    "Submit a confidential CryptoTracepolicy case review. No fee and no obligation.",
 };
 
 export default function CaseReviewPage() {
@@ -14,9 +14,9 @@ export default function CaseReviewPage() {
       <PageHero
         eyebrow="Case review"
         title="Request a confidential case review."
-        description="Tell us whether funds left as crypto, card, bank transfer, or a mix. Include wallets, TX IDs, suspect IPs, and bank statement details. Never send passwords or seed phrases."
-        secondaryHref="/ip-intel"
-        secondaryLabel="Run IP Intel first"
+        description="Tell us what happened. A case officer will review the details and contact you with an honest assessment of your options. There is no charge and no obligation."
+        secondaryHref="/fees"
+        secondaryLabel="Fees & safeguards"
       />
       <CaseReviewForm />
     </>

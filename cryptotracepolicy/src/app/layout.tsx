@@ -19,11 +19,11 @@ const ibmPlexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "CryptoTracepolicy | Crypto & Bank Fraud Recovery",
+    default: "CryptoTracepolicy | Crypto Fraud Refund & Recovery",
     template: "%s | CryptoTracepolicy",
   },
   description:
-    "CryptoTracepolicy (CTP) recovers crypto and bank losses from fraud with blockchain tracing, chargebacks, APP claims, IP intelligence, and success-fee representation.",
+    "CryptoTracepolicy (CTP) recovers losses from fake crypto exchanges, brokers, and investment schemes through tracing, bank disputes, and success-fee representation.",
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
   },

@@ -5,7 +5,7 @@ import { Faq } from "@/components/Faq";
 export const metadata: Metadata = {
   title: "FAQ",
   description:
-    "Answers about crypto and bank fraud recovery costs, timelines, documents, IP evidence, and confidentiality.",
+    "Answers about crypto and bank fraud recovery costs, timelines, documents, and confidentiality.",
 };
 
 export default function FaqPage() {
@@ -14,7 +14,7 @@ export default function FaqPage() {
       <PageHero
         eyebrow="FAQ"
         title="What clients ask us first."
-        description="Straight answers on recovery chances, fees, bank disputes, documents, and how IP evidence helps your file."
+        description="Straight answers on recovery chances, fees, timelines, documents, and confidentiality."
         secondaryHref="/case-review"
         secondaryLabel="Request a case review"
       />

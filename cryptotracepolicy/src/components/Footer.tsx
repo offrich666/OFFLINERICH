@@ -5,10 +5,10 @@ const columns = [
   {
     title: "Recovery",
     links: [
-      { href: "/services", label: "Crypto recovery" },
+      { href: "/services", label: "Services" },
       { href: "/bank-recovery", label: "Bank & card losses" },
-      { href: "/ip-intel", label: "IP Intel" },
       { href: "/process", label: "How it works" },
+      { href: "/about", label: "About" },
     ],
   },
   {
@@ -24,13 +24,13 @@ const columns = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-[#e7ecf1]">
+    <footer className="border-t border-line bg-[#e8ebef]">
       <div className="section-inner grid gap-10 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr] md:px-6">
         <div className="max-w-md">
           <Logo />
           <p className="mt-4 text-sm leading-relaxed text-mist">
-            CryptoTracepolicy recovers crypto and bank losses from fraud through
-            tracing, chargebacks, IP intelligence, and structured claims. Success
+            CryptoTracepolicy recovers losses from investment fraud and crypto
+            scams through tracing, bank disputes, and structured claims. Success
             fee only.
           </p>
         </div>

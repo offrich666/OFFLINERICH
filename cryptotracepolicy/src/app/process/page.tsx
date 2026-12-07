@@ -5,7 +5,7 @@ import { Process } from "@/components/Process";
 export const metadata: Metadata = {
   title: "How recovery works",
   description:
-    "CryptoTracepolicy process: confidential review, tracing and IP evidence, claims, and settlement for crypto and bank losses.",
+    "CryptoTracepolicy process: confidential review, tracing and evidence, claims, and settlement.",
 };
 
 export default function ProcessPage() {

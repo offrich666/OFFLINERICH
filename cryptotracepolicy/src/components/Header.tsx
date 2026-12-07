@@ -7,11 +7,11 @@ import { Logo } from "@/components/Logo";
 
 const links = [
   { href: "/process", label: "Process" },
-  { href: "/services", label: "Crypto" },
+  { href: "/services", label: "Services" },
   { href: "/bank-recovery", label: "Bank recovery" },
-  { href: "/ip-intel", label: "IP Intel" },
   { href: "/fees", label: "Fees" },
   { href: "/faq", label: "FAQ" },
+  { href: "/about", label: "About" },
 ];
 
 export function Header() {
@@ -75,9 +75,6 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
-            <Link href="/about" className="py-1 hover:text-ink" onClick={() => setOpen(false)}>
-              About
-            </Link>
             <Link
               href="/client-policy"
               className="py-1 hover:text-ink"

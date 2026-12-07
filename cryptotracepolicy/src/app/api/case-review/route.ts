@@ -44,13 +44,7 @@ export async function POST(request: Request) {
     lossType: asString(body.lossType, 120) || undefined,
     lossAmount: asString(body.lossAmount, 80) || undefined,
     paymentMethod: asString(body.paymentMethod, 80) || undefined,
-    bankName: asString(body.bankName, 120) || undefined,
     summary: asString(body.summary, 6000),
-    walletAddresses: asString(body.walletAddresses, 4000) || undefined,
-    txIds: asString(body.txIds, 4000) || undefined,
-    suspectIps: asString(body.suspectIps, 2000) || undefined,
-    attachedVisitorIp: asString(body.attachedVisitorIp, 80) || undefined,
-    ipReport: asString(body.ipReport, 8000) || undefined,
   };
 
   if (!payload.name || !payload.email || !payload.summary) {

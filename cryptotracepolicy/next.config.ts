@@ -26,6 +26,16 @@ const nextConfig: NextConfig = {
         destination: "/",
         permanent: false,
       },
+      {
+        source: "/ip-intel",
+        destination: "/",
+        permanent: true,
+      },
+      {
+        source: "/ip-intel/:path*",
+        destination: "/",
+        permanent: true,
+      },
     ];
   },
   turbopack: {

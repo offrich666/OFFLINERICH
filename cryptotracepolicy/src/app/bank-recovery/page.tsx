@@ -15,14 +15,14 @@ const tracks = [
   },
   {
     title: "Authorised push payment (APP) claims",
-    body: "For bank transfers you authorised under false pretences, we help assemble the APP / authorised-push file banks need: payment references, chat logs, platform screenshots, and police references.",
+    body: "For bank transfers you authorised under false pretences, we help assemble the APP file banks need: payment references, chat logs, platform screenshots, and police references.",
   },
   {
     title: "Bank liaison and escalation",
     body: "We act as your intermediary with the paying bank, receiving bank where identifiable, and payment processors, keeping a clear record of every chase and response.",
   },
   {
-    title: "Hybrid crypto + bank cases",
+    title: "Hybrid crypto and bank cases",
     body: "Many victims send both card deposits and crypto top-ups. CTP coordinates both rails so chargebacks, freezes, and on-chain tracing reinforce each other.",
   },
 ];
@@ -32,7 +32,6 @@ const checklist = [
   "Merchant name / descriptor exactly as it appears on the statement",
   "Dates, amounts, and currencies for every transfer",
   "Screenshots of the platform, withdrawal blocks, and support chats",
-  "Any IP addresses, domains, emails, or phone numbers used by the operators",
   "Crime reference from Action Fraud (UK), IC3 (US), or local police where filed",
 ];
 
@@ -42,9 +41,9 @@ export default function BankRecoveryPage() {
       <PageHero
         eyebrow="Bank & card recovery"
         title="Recover losses sent by bank transfer or card."
-        description="CTP pursues refunds when fraudsters took money through your bank or card, not only through wallets. Chargebacks, APP claims, and bank liaison sit alongside crypto tracing."
+        description="CTP pursues refunds when fraudsters took money through your bank or card. Chargebacks, APP claims, and bank liaison sit alongside crypto tracing."
         secondaryHref="/case-review"
-        secondaryLabel="Submit bank loss details"
+        secondaryLabel="Submit case details"
       />
 
       <section className="section">
@@ -77,8 +76,7 @@ export default function BankRecoveryPage() {
             </h2>
             <p className="mt-4 text-mist">
               Never send passwords, seed phrases, or remote-access tools. Bank
-              recovery depends on payment records and deception evidence, not
-              wallet keys.
+              recovery depends on payment records and deception evidence.
             </p>
           </div>
           <ul className="space-y-4">
@@ -110,7 +108,7 @@ export default function BankRecoveryPage() {
               Request a case review
             </Link>
             <Link href="/services" className="ghost-button">
-              Crypto services
+              View all services
             </Link>
           </div>
         </div>

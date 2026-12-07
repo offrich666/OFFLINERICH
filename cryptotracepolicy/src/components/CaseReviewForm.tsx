@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 
 type FormState = {
   name: string;
@@ -10,18 +10,7 @@ type FormState = {
   lossType: string;
   lossAmount: string;
   paymentMethod: string;
-  bankName: string;
   summary: string;
-  walletAddresses: string;
-  txIds: string;
-  suspectIps: string;
-  attachedVisitorIp: string;
-  ipReport: string;
-};
-
-type AttachIpDetail = {
-  ip: string;
-  reportText: string;
 };
 
 const initialState: FormState = {
@@ -32,65 +21,14 @@ const initialState: FormState = {
   lossType: "",
   lossAmount: "",
   paymentMethod: "",
-  bankName: "",
   summary: "",
-  walletAddresses: "",
-  txIds: "",
-  suspectIps: "",
-  attachedVisitorIp: "",
-  ipReport: "",
 };
-
-function applyAttach(
-  current: FormState,
-  detail: AttachIpDetail,
-): FormState {
-  const ip = detail.ip;
-  if (!ip) return current;
-  const existing = current.suspectIps.trim();
-  const alreadyListed = existing
-    .split(/\n+/)
-    .map((line) => line.trim())
-    .includes(ip);
-  return {
-    ...current,
-    suspectIps: alreadyListed
-      ? existing
-      : existing
-        ? `${existing}\n${ip}`
-        : ip,
-    attachedVisitorIp: ip,
-    ipReport: detail.reportText || current.ipReport,
-  };
-}
 
 export function CaseReviewForm() {
   const [form, setForm] = useState<FormState>(initialState);
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem("ctp-attach-ip");
-      if (raw) {
-        const detail = JSON.parse(raw) as AttachIpDetail;
-        setForm((current) => applyAttach(current, detail));
-        sessionStorage.removeItem("ctp-attach-ip");
-      }
-    } catch {
-      /* ignore */
-    }
-
-    function onAttach(event: Event) {
-      const custom = event as CustomEvent<AttachIpDetail>;
-      if (!custom.detail?.ip) return;
-      setForm((current) => applyAttach(current, custom.detail));
-    }
-
-    window.addEventListener("ctp:attach-ip", onAttach);
-    return () => window.removeEventListener("ctp:attach-ip", onAttach);
-  }, []);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -135,18 +73,19 @@ export function CaseReviewForm() {
       <div className="section-inner grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-ink">
-            What to include
+            Before you submit
           </h2>
           <ul className="mt-6 space-y-4 text-sm text-mist">
             <li className="border-l-2 border-accent pl-4">
-              Say whether the loss was crypto, card, bank transfer, or mixed.
+              Act quickly. The sooner a case is reported, the better the chance
+              of freezing funds.
             </li>
             <li className="border-l-2 border-accent pl-4">
-              Keep statements, wallet addresses, transaction IDs, merchant
-              descriptors, and suspect IPs ready.
+              Keep statements, payment records, platform screenshots, and
+              messages ready for follow-up.
             </li>
             <li className="border-l-2 border-accent pl-4">
-              Stop all further payments to the platform, including withdrawal
+              Stop all further payments to the platform, including any withdrawal
               fees.
             </li>
             <li className="border-l-2 border-accent pl-4">
@@ -231,10 +170,9 @@ export function CaseReviewForm() {
                 <option value="" disabled>
                   Select the closest match
                 </option>
-                <option>Crypto sent to fake exchange or broker</option>
+                <option>Fake investment or trading platform</option>
                 <option>Card payment to fraudulent merchant</option>
                 <option>Bank transfer / APP scam</option>
-                <option>Mixed crypto and bank/card payments</option>
                 <option>Romance or pig-butchering scheme</option>
                 <option>Impersonation or phishing</option>
                 <option>Other</option>
@@ -268,23 +206,10 @@ export function CaseReviewForm() {
                 </option>
                 <option>Debit / credit card</option>
                 <option>Bank transfer</option>
-                <option>Open banking / Faster Payments</option>
-                <option>Crypto only</option>
-                <option>Mixed card/bank and crypto</option>
+                <option>Crypto</option>
+                <option>Mixed</option>
                 <option>Other</option>
               </select>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="bankName">
-                Bank or card issuer (optional)
-              </label>
-              <input
-                id="bankName"
-                className="field"
-                placeholder="e.g. Barclays, Chase, Revolut"
-                value={form.bankName}
-                onChange={(e) => update("bankName", e.target.value)}
-              />
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="summary">
@@ -292,68 +217,11 @@ export function CaseReviewForm() {
               </label>
               <textarea
                 id="summary"
-                className="field min-h-[120px] resize-y"
+                className="field min-h-[140px] resize-y"
                 required
+                placeholder="Briefly describe the platform, how you were contacted, and what you paid."
                 value={form.summary}
                 onChange={(e) => update("summary", e.target.value)}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="walletAddresses">
-                Wallet addresses (optional)
-              </label>
-              <textarea
-                id="walletAddresses"
-                className="field min-h-[84px] resize-y font-mono text-sm"
-                placeholder="One per line"
-                value={form.walletAddresses}
-                onChange={(e) => update("walletAddresses", e.target.value)}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="txIds">
-                Transaction IDs / payment references (optional)
-              </label>
-              <textarea
-                id="txIds"
-                className="field min-h-[84px] resize-y font-mono text-sm"
-                placeholder="Crypto TXIDs or bank payment references, one per line"
-                value={form.txIds}
-                onChange={(e) => update("txIds", e.target.value)}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="suspectIps">
-                Suspect IPs
-              </label>
-              <textarea
-                id="suspectIps"
-                className="field min-h-[84px] resize-y font-mono text-sm"
-                placeholder="Attach from IP Intel or paste manually"
-                value={form.suspectIps}
-                onChange={(e) => update("suspectIps", e.target.value)}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="attachedVisitorIp">
-                Attached IP from Intel tool
-              </label>
-              <input
-                id="attachedVisitorIp"
-                className="field font-mono text-sm"
-                value={form.attachedVisitorIp}
-                onChange={(e) => update("attachedVisitorIp", e.target.value)}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label" htmlFor="ipReport">
-                IP report (auto-filled from IP Intel)
-              </label>
-              <textarea
-                id="ipReport"
-                className="field min-h-[100px] resize-y font-mono text-xs"
-                value={form.ipReport}
-                onChange={(e) => update("ipReport", e.target.value)}
               />
             </div>
           </div>
