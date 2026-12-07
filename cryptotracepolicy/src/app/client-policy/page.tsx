@@ -38,7 +38,7 @@ const sections = [
   },
   {
     title: "Data retention",
-    body: "Preview deployments may store case submissions in memory or local files for operational continuity. Production deployments should use secured storage with retention limits aligned to the case lifecycle and legal requirements.",
+    body: "Case submissions are accepted through the secure intake API and are not written to downloadable website files. Production deployments should route intake to secured case systems with retention limits aligned to the case lifecycle and legal requirements.",
   },
 ];
 

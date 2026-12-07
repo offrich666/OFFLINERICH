@@ -1,6 +1,3 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-
 export type CaseReviewPayload = {
   name: string;
   email: string;
@@ -23,9 +20,9 @@ export type StoredCase = CaseReviewPayload & {
   createdAt: string;
 };
 
+/** Hard cap so in-process memory cannot grow without bound. */
+const MEMORY_CAP = 50;
 const memoryStore: StoredCase[] = [];
-const DATA_DIR = path.join(process.cwd(), "data");
-const DATA_FILE = path.join(DATA_DIR, "case-reviews.json");
 
 function createReferenceId(): string {
   const stamp = new Date()
@@ -36,25 +33,10 @@ function createReferenceId(): string {
   return `CTP-${stamp}-${suffix}`;
 }
 
-async function persist(caseRecord: StoredCase): Promise<void> {
-  memoryStore.unshift(caseRecord);
-  try {
-    await mkdir(DATA_DIR, { recursive: true });
-    let existing: StoredCase[] = [];
-    try {
-      const raw = await readFile(DATA_FILE, "utf8");
-      existing = JSON.parse(raw) as StoredCase[];
-      if (!Array.isArray(existing)) existing = [];
-    } catch {
-      existing = [];
-    }
-    existing.unshift(caseRecord);
-    await writeFile(DATA_FILE, JSON.stringify(existing.slice(0, 200), null, 2));
-  } catch {
-    // File persistence is best-effort for preview environments.
-  }
-}
-
+/**
+ * Accept a case review without writing victim PII to a web-readable file.
+ * Records stay in process memory only (capped) for this instance.
+ */
 export async function submitCaseReview(
   payload: CaseReviewPayload,
 ): Promise<StoredCase> {
@@ -63,10 +45,17 @@ export async function submitCaseReview(
     referenceId: createReferenceId(),
     createdAt: new Date().toISOString(),
   };
-  await persist(record);
-  return record;
-}
 
-export function listRecentCases(): StoredCase[] {
-  return [...memoryStore];
+  memoryStore.unshift(record);
+  if (memoryStore.length > MEMORY_CAP) {
+    memoryStore.length = MEMORY_CAP;
+  }
+
+  return {
+    referenceId: record.referenceId,
+    createdAt: record.createdAt,
+    name: record.name,
+    email: record.email,
+    summary: record.summary,
+  };
 }
