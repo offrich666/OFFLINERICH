@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261207a';
+const DESK_BUILD = '20261207b';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -9050,22 +9050,15 @@ document.body.addEventListener('submit', (event) => {
         : 'no card';
       const cardCount = state.deskCards.length;
       const txCount = state.deskSpends.length;
-      if (isAdmin && richguyIpSpendHoldActive()) {
-        state.flash = {
-          kind: 'ok',
-          text: `Minecraft category updating · Visa / Mastercard / Amex integrating settings · fully active ${richguyIpSpendUnlockLabel()}`,
-        };
+      if ((isAdmin || isOperator) && richguyIpSpendHoldActive()) {
+        // Quiet sign-in — category update lives on the home panel, not a login toast.
+        state.flash = null;
       } else if (isAdmin) {
         state.flash = null;
       } else if ((isAdmin || isOperator) && issuerPlatformSetupActive()) {
         state.flash = {
           kind: 'ok',
           text: `Professional desk open · issuing platform setup in progress · live issue ${issuerProgramOpenLabel()}`,
-        };
-      } else if (isOperator && richguyIpSpendHoldActive()) {
-        state.flash = {
-          kind: 'ok',
-          text: `Minecraft category updating · Visa / Mastercard / Amex integrating settings · fully active ${richguyIpSpendUnlockLabel()}`,
         };
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
