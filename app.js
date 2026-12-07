@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261130p';
+const DESK_BUILD = '20261207a';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -264,13 +264,13 @@ const OFFLINERICH_DEDICATED_IP_META = Object.freeze({
 const OFFLINERICH_IP_ACTIVATE_KEY = 'gcards-offlinerich-dedicated-ip-activate-v30h';
 const OFFLINERICH_IP_ACTIVATE_MS = 24 * 60 * 60 * 1000;
 /**
- * richguy + offlinerich: Minecraft merchant category integrated + Visa/Mastercard approved,
- * then Europe authorization maintenance until Monday 15:00 Berlin.
+ * richguy + offlinerich: Minecraft category settings updating across Visa / Mastercard / Amex.
+ * Cards fully active Tuesday 15:00 Berlin once scheme integration finishes.
  */
 const RICHGUY_IP_SPEND_UNLOCK = Object.freeze({
   year: 2026,
   month: 12,
-  day: 7,
+  day: 8,
   hour: 15,
   minute: 0,
   second: 0,
@@ -2899,7 +2899,7 @@ function syncCardStatuses() {
           ? activatesAt
           : richguyIpSpendUnlockAtMs() || offlinerichIssuingOpenFromMs();
       const nextLabel = richguyIpSpendHoldActive()
-        ? `Blurred · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Monday 15:00`
+        ? `Blurred · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:00`
         : `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
       if (
         card.status !== 'activating'
@@ -2979,7 +2979,7 @@ function cleanIssueDeskActive() {
 
 function richguyMoneyOpsLockedMessage() {
   if (richguyIpSpendHoldActive()) {
-    return `Spend locked · Minecraft category approved · Visa / Mastercard maintenance until ${richguyIpSpendUnlockLabel()}. First purchase: Finland card + IP.`;
+    return `Spend locked · Minecraft category settings integrating on Visa / Mastercard / Amex until ${richguyIpSpendUnlockLabel()}. Card fully active then. First purchase: Finland card + IP.`;
   }
   return 'Send and spend locked until Tuesday 15:09 — Visa / Mastercard offline. You can still fund cards.';
 }
@@ -3262,17 +3262,17 @@ function offlinerichDedicatedIpActivationComplete(nowMs = Date.now()) {
   return nowMs >= richguyIpSpendUnlockAtMs();
 }
 
-/** Retired — offlinerich uses Monday 15:00 scheme maintenance instead of 24h IP countdown. */
+/** Retired — offlinerich uses Tuesday 15:00 Visa/MC/Amex category sync instead of 24h IP countdown. */
 function offlinerichDedicatedIpCounting(_nowMs = Date.now()) {
   return false;
 }
 
-/** Retired — offlinerich now uses scheme maintenance until Monday 15:00 with richguy. */
+/** Retired — offlinerich now uses Tuesday 15:00 category sync with richguy. */
 function offlinerichDedicatedIpPhaseActive(_nowMs = Date.now()) {
   return false;
 }
 
-/** Retired — dedicated IP wait replaced by Minecraft / scheme maintenance hold. */
+/** Retired — dedicated IP wait replaced by Minecraft category settings hold. */
 function offlinerichDedicatedIpWaiting(_nowMs = Date.now()) {
   return false;
 }
@@ -3388,17 +3388,17 @@ function richguyIpSpendUnlockLabel() {
   const t = RICHGUY_IP_SPEND_UNLOCK;
   const hh = String(t.hour).padStart(2, '0');
   const mi = String(t.minute).padStart(2, '0');
-  return `Monday ${hh}:${mi} (Berlin)`;
+  return `Tuesday ${hh}:${mi} (Berlin)`;
 }
 
-/** richguy + offlinerich: scheme-approved Minecraft category — spend locked through Europe maintenance. */
+/** richguy + offlinerich: Minecraft category settings integrating on Visa / MC / Amex until Tuesday 15:00. */
 function richguyIpSpendHoldActive(nowMs = Date.now()) {
   return (isRichguyDesk() || isOfflinerichDesk()) && nowMs < richguyIpSpendUnlockAtMs();
 }
 
 /**
- * Cards stay frozen / spend locked until Monday 15:00 Berlin
- * (Minecraft category approved · Visa / Mastercard maintenance).
+ * Cards stay frozen / spend locked until Tuesday 15:00 Berlin
+ * (Minecraft category settings integrating on Visa · Mastercard · Amex).
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
   if (isOfflinerichDesk() || isRichguyDesk()) {
@@ -3473,7 +3473,7 @@ function richguyBlockedMerchantsHtml() {
     </div>`;
 }
 
-/** richguy: Minecraft category approved · scheme maintenance · blurred cards (no live countdown). */
+/** richguy + offlinerich: Minecraft category settings integrating on Visa / MC / Amex · blurred cards. */
 function richguyIpSpendHoldHtml() {
   const showcase =
     state.deskCards.find((c) => c.id === state.deskSelectedCardId)
@@ -3506,21 +3506,22 @@ function richguyIpSpendHoldHtml() {
   return `<section class="og-home og-home-pro og-home-ip-hold">
       ${stack}
       <section class="og-setup-panel og-setup-opening-panel og-crossmint-panel" id="richguy-ip-spend-hold" role="status" aria-labelledby="richguy-ip-spend-title">
-        <p class="og-setup-kicker">Scheme integration · maintenance</p>
-        <h2 id="richguy-ip-spend-title">Minecraft approved · spend in maintenance</h2>
+        <p class="og-setup-kicker">Scheme settings · category update</p>
+        <h2 id="richguy-ip-spend-title">Minecraft category updating · cards activate Tuesday</h2>
         <p class="og-setup-lede">
-          The new <strong>${esc(RICHGUY_MINECRAFT_CATEGORY)}</strong> merchant category is integrated
-          and <strong>approved by Visa and Mastercard</strong>.
-          Europe authorization rails are now in a scheduled maintenance window, so live spend stays locked.
+          Your desk settings for <strong>${esc(RICHGUY_MINECRAFT_CATEGORY)}</strong> are being
+          <strong>integrated on Visa, Mastercard, and American Express</strong>.
+          Category rules, merchant filters, and spend controls are syncing across the networks now.
         </p>
         <p class="og-setup-callout og-setup-heavy">
-          Start spending · <strong>${esc(richguyIpSpendUnlockLabel())}</strong>
+          Card fully active · <strong>${esc(richguyIpSpendUnlockLabel())}</strong>
         </p>
         <dl class="og-ip-meta">
           <div><dt>Category</dt><dd>${esc(RICHGUY_MINECRAFT_CATEGORY)}</dd></div>
-          <div><dt>Visa</dt><dd>Approved</dd></div>
-          <div><dt>Mastercard</dt><dd>Approved</dd></div>
-          <div><dt>Status</dt><dd>Authorization maintenance</dd></div>
+          <div><dt>Visa</dt><dd>Integrating settings</dd></div>
+          <div><dt>Mastercard</dt><dd>Integrating settings</dd></div>
+          <div><dt>Amex</dt><dd>Integrating settings</dd></div>
+          <div><dt>Status</dt><dd>Category + controls sync</dd></div>
           <div><dt>Dedicated IP</dt><dd class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)} · Helsinki</dd></div>
           <div><dt>Crossmint</dt><dd class="og-mono">${esc(RICHGUY_CROSSMINT_KEY_ID)}</dd></div>
           <div><dt>Daily limit</dt><dd>${esc(RICHGUY_CROSSMINT_DAILY_MIN)} – ${esc(RICHGUY_CROSSMINT_DAILY_MAX)}</dd></div>
@@ -3528,11 +3529,11 @@ function richguyIpSpendHoldHtml() {
         </dl>
         <p class="og-setup-callout og-finland-caution">
           <strong>First purchase caution.</strong>
-          After maintenance ends, use a <strong>Finland-issued card</strong> from the
+          When the card is fully active, use a <strong>Finland-issued card</strong> from the
           <strong>Finland dedicated IP</strong> on the first authorization.
         </p>
         <p class="og-setup-note">
-          Do not attempt spend, send, or PAN reveal during scheme maintenance.
+          Do not attempt spend, send, or PAN reveal while Visa / Mastercard / Amex finish the category update.
           Issue and fund remain available while Crossmint pay access finishes attaching.
         </p>
         ${richguyBlockedMerchantsHtml()}
@@ -4487,7 +4488,7 @@ function offlinerichSeedFreezeLabel(seed) {
   const brand = brandLabel(seed.brand);
   const where = seed.countryName || countryName(seed.country) || '';
   if (richguyIpSpendHoldActive()) {
-    return `Blurred · ${brand}${where ? ` · ${where}` : ''} · until Monday 15:00`;
+    return `Blurred · ${brand}${where ? ` · ${where}` : ''} · until Tuesday 15:00`;
   }
   return `Active · ${brand}${where ? ` · ${where}` : ''} · ····${seed.last4}`;
 }
@@ -4624,7 +4625,7 @@ function syncOfflinerichCleanIssueCatalog() {
       const seed = OFFLINERICH_SEED_CARDS.find((s) => s.id === c.id);
       c.label = seed
         ? offlinerichSeedFreezeLabel(seed)
-        : `Blurred · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Monday 15:00`;
+        : `Blurred · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:00`;
     }
   }
   syncCardStatuses();
@@ -5395,7 +5396,7 @@ function richguyApiStatusStripHtml() {
       <span class="desk-api-live-dot" aria-hidden="true"></span>
       <span>${
         richguyIpSpendHoldActive()
-          ? `Minecraft category approved · Visa / Mastercard maintenance · spend <strong>${esc(richguyIpSpendUnlockLabel())}</strong>`
+          ? `Minecraft category updating · Visa / Mastercard / Amex integrating settings · fully active <strong>${esc(richguyIpSpendUnlockLabel())}</strong>`
           : 'PAN / CVV reveal and merchant spend unlock — <strong>Tuesday 15:09</strong>'
       }</span>
     </div>
@@ -9052,7 +9053,7 @@ document.body.addEventListener('submit', (event) => {
       if (isAdmin && richguyIpSpendHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `Minecraft category approved · scheme maintenance · spend ${richguyIpSpendUnlockLabel()}`,
+          text: `Minecraft category updating · Visa / Mastercard / Amex integrating settings · fully active ${richguyIpSpendUnlockLabel()}`,
         };
       } else if (isAdmin) {
         state.flash = null;
@@ -9064,7 +9065,7 @@ document.body.addEventListener('submit', (event) => {
       } else if (isOperator && richguyIpSpendHoldActive()) {
         state.flash = {
           kind: 'ok',
-          text: `Minecraft category approved · scheme maintenance · spend ${richguyIpSpendUnlockLabel()}`,
+          text: `Minecraft category updating · Visa / Mastercard / Amex integrating settings · fully active ${richguyIpSpendUnlockLabel()}`,
         };
       } else if (isOperator && richguyNetworkActivationHoldActive()) {
         state.flash = {
