@@ -20,8 +20,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-limestone/90 backdrop-blur-md">
-      <div className="section-inner flex items-center justify-between gap-4 px-5 py-3.5 md:px-6">
-        <Link href="/" aria-label="CryptoTracepolicy home" onClick={() => setOpen(false)}>
+      <div className="section-inner flex items-center justify-between gap-3 px-5 py-3.5 md:gap-4 md:px-6">
+        <Link
+          href="/"
+          aria-label="CryptoTracepolicy home"
+          className="min-w-0"
+          onClick={() => setOpen(false)}
+        >
           <Logo compact />
         </Link>
 
@@ -46,9 +51,10 @@ export function Header() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Link href="/case-review" className="cta-button text-sm">
-            Request a case review
+            <span className="sm:hidden">Case review</span>
+            <span className="hidden sm:inline">Request a case review</span>
           </Link>
           <button
             type="button"
