@@ -5,8 +5,11 @@ export type CaseReviewPayload = {
   name: string;
   email: string;
   phone?: string;
+  country?: string;
+  lossType?: string;
   lossAmount?: string;
   paymentMethod?: string;
+  bankName?: string;
   summary: string;
   walletAddresses?: string;
   txIds?: string;

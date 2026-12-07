@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: "Who we are",
-    body: "CryptoTracepolicy (CTP) provides crypto fraud recovery support, including case review, blockchain tracing, IP intelligence enrichment, exchange liaison, and structured claims assistance. We are not a law firm unless a specific engagement with a licensed partner firm is confirmed in writing.",
+    body: "CryptoTracepolicy (CTP) provides crypto and bank fraud recovery support, including case review, blockchain tracing, card chargebacks, authorised push payment claims, IP intelligence enrichment, exchange and bank liaison, and structured claims assistance. We are not a law firm unless a specific engagement with a licensed partner firm is confirmed in writing.",
   },
   {
     title: "Confidentiality",
@@ -18,7 +18,7 @@ const sections = [
   },
   {
     title: "Evidence you should provide",
-    body: "Useful materials include payment statements, wallet addresses, transaction IDs, suspect IP addresses, screenshots, emails, and chat logs. Never send seed phrases, private keys, wallet passwords, or remote-access credentials.",
+    body: "Useful materials include bank or card statements, merchant descriptors, wallet addresses, transaction IDs, payment references, suspect IP addresses, screenshots, emails, and chat logs. Never send seed phrases, private keys, wallet passwords, or remote-access credentials.",
   },
   {
     title: "Fees",
@@ -73,7 +73,7 @@ export default function ClientPolicyPage() {
         </div>
 
         <div className="mt-12 flex flex-wrap gap-3">
-          <Link href="/#case-review" className="cta-button">
+          <Link href="/case-review" className="cta-button">
             Request a case review
           </Link>
           <Link href="/" className="ghost-button">

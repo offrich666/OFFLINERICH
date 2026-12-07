@@ -6,8 +6,11 @@ type FormState = {
   name: string;
   email: string;
   phone: string;
+  country: string;
+  lossType: string;
   lossAmount: string;
   paymentMethod: string;
+  bankName: string;
   summary: string;
   walletAddresses: string;
   txIds: string;
@@ -25,8 +28,11 @@ const initialState: FormState = {
   name: "",
   email: "",
   phone: "",
+  country: "",
+  lossType: "",
   lossAmount: "",
   paymentMethod: "",
+  bankName: "",
   summary: "",
   walletAddresses: "",
   txIds: "",
@@ -35,6 +41,29 @@ const initialState: FormState = {
   ipReport: "",
 };
 
+function applyAttach(
+  current: FormState,
+  detail: AttachIpDetail,
+): FormState {
+  const ip = detail.ip;
+  if (!ip) return current;
+  const existing = current.suspectIps.trim();
+  const alreadyListed = existing
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .includes(ip);
+  return {
+    ...current,
+    suspectIps: alreadyListed
+      ? existing
+      : existing
+        ? `${existing}\n${ip}`
+        : ip,
+    attachedVisitorIp: ip,
+    ipReport: detail.reportText || current.ipReport,
+  };
+}
+
 export function CaseReviewForm() {
   const [form, setForm] = useState<FormState>(initialState);
   const [referenceId, setReferenceId] = useState<string | null>(null);
@@ -42,27 +71,21 @@ export function CaseReviewForm() {
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("ctp-attach-ip");
+      if (raw) {
+        const detail = JSON.parse(raw) as AttachIpDetail;
+        setForm((current) => applyAttach(current, detail));
+        sessionStorage.removeItem("ctp-attach-ip");
+      }
+    } catch {
+      /* ignore */
+    }
+
     function onAttach(event: Event) {
       const custom = event as CustomEvent<AttachIpDetail>;
-      const ip = custom.detail?.ip;
-      if (!ip) return;
-      setForm((current) => {
-        const existing = current.suspectIps.trim();
-        const alreadyListed = existing
-          .split(/\n+/)
-          .map((line) => line.trim())
-          .includes(ip);
-        return {
-          ...current,
-          suspectIps: alreadyListed
-            ? existing
-            : existing
-              ? `${existing}\n${ip}`
-              : ip,
-          attachedVisitorIp: ip,
-          ipReport: custom.detail.reportText || current.ipReport,
-        };
-      });
+      if (!custom.detail?.ip) return;
+      setForm((current) => applyAttach(current, custom.detail));
     }
 
     window.addEventListener("ctp:attach-ip", onAttach);
@@ -108,30 +131,22 @@ export function CaseReviewForm() {
   }
 
   return (
-    <section id="case-review" className="section bg-white/50">
-      <div className="section-inner grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+    <section className="section pt-0">
+      <div className="section-inner grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
         <div>
-          <p className="eyebrow">Case review</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            Request a confidential case review.
+          <h2 className="text-2xl font-semibold tracking-tight text-ink">
+            What to include
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-mist md:text-lg">
-            Tell us what happened. A CryptoTracepolicy case officer will review
-            the details and contact you with an honest assessment. There is no
-            charge and no obligation.
-          </p>
-
-          <ul className="mt-8 space-y-4 text-sm text-mist">
+          <ul className="mt-6 space-y-4 text-sm text-mist">
             <li className="border-l-2 border-accent pl-4">
-              Act quickly. The sooner a case is reported, the better the chance of
-              freezing funds.
+              Say whether the loss was crypto, card, bank transfer, or mixed.
             </li>
             <li className="border-l-2 border-accent pl-4">
-              Keep every record: statements, wallet addresses, transaction IDs,
-              suspect IPs, and messages.
+              Keep statements, wallet addresses, transaction IDs, merchant
+              descriptors, and suspect IPs ready.
             </li>
             <li className="border-l-2 border-accent pl-4">
-              Stop all further payments to the platform, including any withdrawal
+              Stop all further payments to the platform, including withdrawal
               fees.
             </li>
             <li className="border-l-2 border-accent pl-4">
@@ -142,7 +157,7 @@ export function CaseReviewForm() {
 
         <form
           onSubmit={onSubmit}
-          className="rounded-[1.4rem] border border-line bg-limestone/80 p-5 md:p-7"
+          className="border border-line bg-white/80 p-5 md:p-7"
           noValidate
         >
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
@@ -154,7 +169,7 @@ export function CaseReviewForm() {
           </p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-1">
+            <div>
               <label className="label" htmlFor="name">
                 Full name
               </label>
@@ -166,7 +181,7 @@ export function CaseReviewForm() {
                 onChange={(e) => update("name", e.target.value)}
               />
             </div>
-            <div className="sm:col-span-1">
+            <div>
               <label className="label" htmlFor="email">
                 Email
               </label>
@@ -191,6 +206,41 @@ export function CaseReviewForm() {
               />
             </div>
             <div>
+              <label className="label" htmlFor="country">
+                Country of residence
+              </label>
+              <input
+                id="country"
+                className="field"
+                required
+                value={form.country}
+                onChange={(e) => update("country", e.target.value)}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="lossType">
+                Type of loss
+              </label>
+              <select
+                id="lossType"
+                className="field"
+                required
+                value={form.lossType}
+                onChange={(e) => update("lossType", e.target.value)}
+              >
+                <option value="" disabled>
+                  Select the closest match
+                </option>
+                <option>Crypto sent to fake exchange or broker</option>
+                <option>Card payment to fraudulent merchant</option>
+                <option>Bank transfer / APP scam</option>
+                <option>Mixed crypto and bank/card payments</option>
+                <option>Romance or pig-butchering scheme</option>
+                <option>Impersonation or phishing</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
               <label className="label" htmlFor="lossAmount">
                 Approximate loss
               </label>
@@ -202,16 +252,38 @@ export function CaseReviewForm() {
                 onChange={(e) => update("lossAmount", e.target.value)}
               />
             </div>
-            <div className="sm:col-span-2">
+            <div>
               <label className="label" htmlFor="paymentMethod">
                 Payment method
               </label>
-              <input
+              <select
                 id="paymentMethod"
                 className="field"
-                placeholder="Card, bank transfer, crypto, mixed"
+                required
                 value={form.paymentMethod}
                 onChange={(e) => update("paymentMethod", e.target.value)}
+              >
+                <option value="" disabled>
+                  Select how you paid
+                </option>
+                <option>Debit / credit card</option>
+                <option>Bank transfer</option>
+                <option>Open banking / Faster Payments</option>
+                <option>Crypto only</option>
+                <option>Mixed card/bank and crypto</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="bankName">
+                Bank or card issuer (optional)
+              </label>
+              <input
+                id="bankName"
+                className="field"
+                placeholder="e.g. Barclays, Chase, Revolut"
+                value={form.bankName}
+                onChange={(e) => update("bankName", e.target.value)}
               />
             </div>
             <div className="sm:col-span-2">
@@ -228,7 +300,7 @@ export function CaseReviewForm() {
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="walletAddresses">
-                Wallet addresses
+                Wallet addresses (optional)
               </label>
               <textarea
                 id="walletAddresses"
@@ -240,12 +312,12 @@ export function CaseReviewForm() {
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="txIds">
-                Transaction IDs
+                Transaction IDs / payment references (optional)
               </label>
               <textarea
                 id="txIds"
                 className="field min-h-[84px] resize-y font-mono text-sm"
-                placeholder="One per line"
+                placeholder="Crypto TXIDs or bank payment references, one per line"
                 value={form.txIds}
                 onChange={(e) => update("txIds", e.target.value)}
               />
@@ -271,7 +343,6 @@ export function CaseReviewForm() {
                 className="field font-mono text-sm"
                 value={form.attachedVisitorIp}
                 onChange={(e) => update("attachedVisitorIp", e.target.value)}
-                readOnly={false}
               />
             </div>
             <div className="sm:col-span-2">
@@ -296,7 +367,7 @@ export function CaseReviewForm() {
             <p
               id="case-review-success"
               role="status"
-              className="mt-4 rounded-xl border border-accent/40 bg-accent/10 px-4 py-4 text-sm text-ink"
+              className="mt-4 border border-accent/40 bg-accent/10 px-4 py-4 text-sm text-ink"
             >
               Case review received. Reference ID:{" "}
               <span className="font-mono font-medium">{referenceId}</span>

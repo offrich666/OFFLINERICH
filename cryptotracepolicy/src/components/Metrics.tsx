@@ -8,7 +8,7 @@ const metrics = [
 export function Metrics() {
   return (
     <section className="px-5 pb-8 md:px-6">
-      <div className="section-inner overflow-hidden rounded-[1.4rem] border border-line bg-white/55">
+      <div className="section-inner overflow-hidden border border-line bg-white/55">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4">
           {metrics.map((metric, index) => (
             <div

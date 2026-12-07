@@ -1,31 +1,55 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 
+const columns = [
+  {
+    title: "Recovery",
+    links: [
+      { href: "/services", label: "Crypto recovery" },
+      { href: "/bank-recovery", label: "Bank & card losses" },
+      { href: "/ip-intel", label: "IP Intel" },
+      { href: "/process", label: "How it works" },
+    ],
+  },
+  {
+    title: "Clients",
+    links: [
+      { href: "/case-review", label: "Request a case review" },
+      { href: "/fees", label: "Fees & safeguards" },
+      { href: "/faq", label: "FAQ" },
+      { href: "/client-policy", label: "Client policy" },
+    ],
+  },
+];
+
 export function Footer() {
   return (
     <footer className="border-t border-line bg-[#e7ecf1]">
-      <div className="section-inner flex flex-col gap-8 px-5 py-10 md:flex-row md:items-end md:justify-between md:px-6">
+      <div className="section-inner grid gap-10 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr] md:px-6">
         <div className="max-w-md">
           <Logo />
           <p className="mt-4 text-sm leading-relaxed text-mist">
-            CryptoTracepolicy helps victims of crypto fraud recover funds through
-            tracing, IP intelligence, exchange liaison, and structured claims.
+            CryptoTracepolicy recovers crypto and bank losses from fraud through
+            tracing, chargebacks, IP intelligence, and structured claims. Success
+            fee only.
           </p>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-mist">
-          <a href="#ip-intel" className="hover:text-ink">
-            IP Intel
-          </a>
-          <a href="#safeguards" className="hover:text-ink">
-            Safeguards
-          </a>
-          <Link href="/client-policy" className="hover:text-ink">
-            Client policy
-          </Link>
-          <a href="#case-review" className="hover:text-ink">
-            Request a case review
-          </a>
-        </div>
+        {columns.map((column) => (
+          <div key={column.title}>
+            <p className="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-accent">
+              {column.title}
+            </p>
+            <ul className="mt-4 space-y-3 text-sm text-mist">
+              {column.links.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className="hover:text-ink">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
       <div className="border-t border-line/80">
         <div className="section-inner flex flex-col gap-2 px-5 py-4 text-xs text-mist md:flex-row md:items-center md:justify-between md:px-6">

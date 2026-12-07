@@ -4,6 +4,10 @@ import { useState } from "react";
 
 const faqs = [
   {
+    q: "Can CTP help with bank and card losses, not only crypto?",
+    a: "Yes. Many fraud cases involve card deposits, bank transfers, or open-banking payments into a scam platform. We pursue chargebacks, authorised push payment claims, and bank liaison alongside any on-chain tracing.",
+  },
+  {
     q: "Is it possible to get money back from a crypto scam?",
     a: "Sometimes. Outcomes depend on how you paid, how much time has passed, and where the funds ended up. Card and bank payments can often be disputed, and crypto that reaches a regulated exchange can sometimes be frozen. Our first review tells you honestly whether your case is worth pursuing.",
   },
@@ -13,15 +17,15 @@ const faqs = [
   },
   {
     q: "How does IP Intel help a case?",
-    a: "Suspect IPs from login alerts, emails, or platform messages can reveal hosting providers, ASN ownership, and likely geography. That context strengthens exchange freeze requests and police reports when paired with wallet and transaction evidence.",
+    a: "Suspect IPs from login alerts, emails, or platform messages can reveal hosting providers, ASN ownership, and likely geography. That context strengthens exchange freeze requests, bank disputes, and police reports when paired with payment evidence.",
   },
   {
     q: "How long does recovery take?",
-    a: "Card disputes can resolve in weeks. Exchange freezes and multi-jurisdiction claims can take several months. We give you a realistic timeline after the case review and update you at each stage.",
+    a: "Card disputes can resolve in weeks. Bank APP claims and exchange freezes can take several months. We give you a realistic timeline after the case review and update you at each stage.",
   },
   {
     q: "Which documents should I prepare?",
-    a: "Bank or card statements showing payments, wallet addresses and transaction IDs, suspect IPs if you have them, screenshots of the platform, and any emails or chat messages with the people involved. Never send passwords or seed phrases.",
+    a: "Bank or card statements, merchant descriptors, wallet addresses and transaction IDs, suspect IPs if you have them, screenshots of the platform, and chats or emails with the people involved. Never send passwords or seed phrases.",
   },
   {
     q: "Do I still need to report the scam to the police?",
@@ -37,14 +41,9 @@ export function Faq() {
   const [open, setOpen] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="section bg-white/40">
+    <section className="section pt-0">
       <div className="section-inner">
-        <p className="eyebrow">FAQ</p>
-        <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-          What clients ask us first.
-        </h2>
-
-        <div className="mt-10 divide-y divide-line border-y border-line">
+        <div className="divide-y divide-line border-y border-line">
           {faqs.map((item, index) => {
             const isOpen = open === index;
             return (

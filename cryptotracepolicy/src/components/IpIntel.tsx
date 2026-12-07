@@ -99,30 +99,27 @@ export function IpIntel() {
 
   function attachToCase() {
     if (!result?.ip) return;
+    const payload = {
+      ip: result.ip,
+      reportText: result.reportText ?? "",
+    };
+    try {
+      sessionStorage.setItem("ctp-attach-ip", JSON.stringify(payload));
+    } catch {
+      /* sessionStorage may be unavailable */
+    }
     window.dispatchEvent(
       new CustomEvent("ctp:attach-ip", {
-        detail: {
-          ip: result.ip,
-          reportText: result.reportText ?? "",
-        },
+        detail: payload,
       }),
     );
-    document.getElementById("case-review")?.scrollIntoView({ behavior: "smooth" });
+    window.location.assign("/case-review");
   }
 
   return (
-    <section id="ip-intel" className="section">
+    <section className="section pt-0">
       <div className="section-inner">
-        <p className="eyebrow">IP Intel</p>
-        <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-          Live IP intelligence for case evidence.
-        </h2>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-mist md:text-lg">
-          Look up a suspect IP from emails, login alerts, or platform messages.
-          Copy a clean report or attach the finding directly to your case review.
-        </p>
-
-        <div className="mt-10 overflow-hidden rounded-[1.4rem] border border-line bg-white/70">
+        <div className="overflow-hidden border border-line bg-white/70">
           <div className="scan-bar border-b border-line bg-ink px-5 py-4 text-limestone md:px-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-soft">

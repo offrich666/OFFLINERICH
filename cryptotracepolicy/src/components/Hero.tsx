@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export function Hero() {
   return (
     <section className="relative overflow-hidden px-5 pb-16 pt-14 md:px-6 md:pb-24 md:pt-20">
@@ -17,32 +19,35 @@ export function Hero() {
                 CryptoTracepolicy
               </p>
               <p className="mt-1 font-mono text-xs uppercase tracking-[0.18em] text-accent">
-                CTP · crypto fraud recovery
+                CTP · crypto &amp; bank recovery
               </p>
             </div>
           </div>
 
           <h1 className="rise rise-delay-1 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight text-ink md:text-6xl">
-            Trace the path. Recover what was taken.
+            Recover crypto and bank losses with forensic precision.
           </h1>
 
           <p className="rise rise-delay-2 mt-6 max-w-xl text-lg leading-relaxed text-mist md:text-xl">
-            We investigate fake exchanges, investment schemes, and pig-butchering
-            frauds with on-chain tracing, IP intelligence, and success-fee
-            recovery across banks, exchanges, and authorities.
+            CTP traces stolen crypto, pursues card chargebacks and bank-transfer
+            refunds, and builds IP-backed evidence files for exchanges, banks, and
+            authorities.
           </p>
 
           <div className="rise rise-delay-3 mt-9 flex flex-wrap items-center gap-3">
-            <a href="#case-review" className="cta-button">
+            <Link href="/case-review" className="cta-button">
               Request a case review
-            </a>
-            <a href="#ip-intel" className="ghost-button">
+            </Link>
+            <Link href="/bank-recovery" className="ghost-button">
+              Bank recovery
+            </Link>
+            <Link href="/ip-intel" className="ghost-button">
               Run IP Intel
-            </a>
+            </Link>
           </div>
         </div>
 
-        <div className="rise rise-delay-4 relative min-h-[280px] overflow-hidden rounded-[1.5rem] border border-line bg-ink text-limestone md:min-h-[360px]">
+        <div className="rise rise-delay-4 relative min-h-[300px] overflow-hidden border border-line bg-ink text-limestone md:min-h-[380px]">
           <div
             className="absolute inset-0 opacity-90"
             style={{
@@ -54,20 +59,20 @@ export function Hero() {
           <div className="relative z-10 flex h-full flex-col justify-between p-6 md:p-8">
             <div>
               <p className="font-mono text-[0.72rem] uppercase tracking-[0.16em] text-accent-soft">
-                Live recovery stack
+                Recovery desk
               </p>
-              <p className="mt-3 max-w-xs text-2xl font-medium leading-snug">
-                Wallet trails. Suspect IPs. Exchange freezes.
+              <p className="mt-3 max-w-sm text-2xl font-medium leading-snug">
+                Crypto trails. Bank disputes. Suspect IPs.
               </p>
             </div>
             <div className="grid gap-3 font-mono text-xs text-limestone/80 sm:grid-cols-2">
               <div className="border border-white/10 bg-white/5 px-3 py-3">
-                <p className="text-limestone/50">Pipeline</p>
-                <p className="mt-1 text-sm text-limestone">Intake → Trace → Claim</p>
+                <p className="text-limestone/50">Crypto path</p>
+                <p className="mt-1 text-sm text-limestone">Trace → Freeze → Claim</p>
               </div>
               <div className="border border-white/10 bg-white/5 px-3 py-3">
-                <p className="text-limestone/50">Fee model</p>
-                <p className="mt-1 text-sm text-limestone">Success fee only</p>
+                <p className="text-limestone/50">Bank path</p>
+                <p className="mt-1 text-sm text-limestone">Dispute → APP → Refund</p>
               </div>
             </div>
           </div>
