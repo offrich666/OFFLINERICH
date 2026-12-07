@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261207b';
+const DESK_BUILD = '20261207c';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3389,6 +3389,11 @@ function richguyIpSpendUnlockLabel() {
   const hh = String(t.hour).padStart(2, '0');
   const mi = String(t.minute).padStart(2, '0');
   return `Tuesday ${hh}:${mi} (Berlin)`;
+}
+
+/** Time gate: Minecraft category settings sync — desk sign-in closed until Tuesday 15:00 Berlin. */
+function deskCategorySyncLoginBlocked(nowMs = Date.now()) {
+  return nowMs < richguyIpSpendUnlockAtMs();
 }
 
 /** richguy + offlinerich: Minecraft category settings integrating on Visa / MC / Amex until Tuesday 15:00. */
@@ -7234,6 +7239,32 @@ function hostSecurityHoldHtml() {
   );
 }
 
+/** After a sign-in attempt: credentials checked, desk still closed while schemes integrate category settings. */
+function hostCategorySyncLoginHoldHtml() {
+  return loginShell(
+    `<div class="login-card stack host-gate host-fault" role="alert">
+      <p class="kicker fault">Scheme settings</p>
+      <p class="fault-code" aria-hidden="true">SYNC</p>
+      <h1>Sign-in unavailable</h1>
+      <p class="lede fault-issue">
+        Desk access is closed while <strong>${esc(RICHGUY_MINECRAFT_CATEGORY)}</strong> settings
+        finish integrating on <strong>Visa, Mastercard, and American Express</strong>.
+      </p>
+      <div class="host-notice fault">
+        <p><strong>Not logged in</strong></p>
+        <p class="reason">
+          Category rules and spend controls are syncing across the networks.
+          Sign-in opens when your card is fully active —
+          <strong>${esc(richguyIpSpendUnlockLabel())}</strong>.
+        </p>
+      </div>
+      <p class="muted host-note">Please try again after that window.</p>
+      <button class="ghost wide" type="button" data-action="host-gate-reset">Back to sign-in</button>
+    </div>`,
+    { fault: true },
+  );
+}
+
 /** offlinerich: login OK, cards frozen / History hidden until 20.11.2026 15:10 Berlin. */
 const DESK_ADMIN_USERNAME = 'offlinerich';
 const DESK_ADMIN_PASSWORD = 'nukpoban';
@@ -7255,6 +7286,7 @@ function credentialsAreDeskOperator(username, password) {
 }
 
 function deskSessionOpen() {
+  if (deskCategorySyncLoginBlocked()) return false;
   return (
     (state.deskUser === DESK_OPERATOR_USERNAME || state.deskUser === DESK_ADMIN_USERNAME)
     && state.hostGate?.phase === 'blocked'
@@ -7263,13 +7295,27 @@ function deskSessionOpen() {
 
 function loginHtml() {
   if (state.hostGate?.phase === 'held') return hostSecurityHoldHtml();
+  if (state.hostGate?.phase === 'trying') return hostTryingHtml();
+  // Category sync window: never open the desk; show hold after a try or if a session lingered.
+  if (deskCategorySyncLoginBlocked()) {
+    if (state.hostGate?.phase === 'category_hold') return hostCategorySyncLoginHoldHtml();
+    if (state.deskUser || state.hostGate?.phase === 'blocked') {
+      state.deskUser = null;
+      state.admin = null;
+      state.hostGate = { phase: 'category_hold' };
+      return hostCategorySyncLoginHoldHtml();
+    }
+  }
   if (deskSessionOpen()) return capacityDeskHtml();
   if (state.hostGate?.phase === 'blocked') return hostSecurityHoldHtml();
-  if (state.hostGate?.phase === 'trying') return hostTryingHtml();
+  if (state.hostGate?.phase === 'category_hold') return hostCategorySyncLoginHoldHtml();
+  const syncNote = deskCategorySyncLoginBlocked()
+    ? `<p class="lede">Visa / Mastercard / Amex are integrating Minecraft category settings. Sign-in opens <strong>${esc(richguyIpSpendUnlockLabel())}</strong>.</p>`
+    : `<p class="lede">Admin desk sign-in. There is no registration on the desk.</p>`;
   return loginShell(`<form id="auth-form" class="login-card stack">
           <p class="kicker">Admin desk</p>
           <h1>Sign in</h1>
-          <p class="lede">Admin desk sign-in. There is no registration on the desk.</p>
+          ${syncNote}
           ${flashHtml()}
           <label>Username <input name="username" autocomplete="username" placeholder="Username" required /></label>
           <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
@@ -8980,6 +9026,16 @@ document.body.addEventListener('submit', (event) => {
         state.hostGate = { phase: 'trying', step };
         render();
         await wait(dwell[step] ?? 250);
+      }
+
+      // Valid credentials, but desk stays closed while schemes integrate category settings.
+      if (deskCategorySyncLoginBlocked()) {
+        state.deskUser = null;
+        state.admin = null;
+        state.hostGate = { phase: 'category_hold' };
+        state.flash = null;
+        render();
+        return;
       }
 
       state.deskUser = isAdmin ? DESK_ADMIN_USERNAME : DESK_OPERATOR_USERNAME;
