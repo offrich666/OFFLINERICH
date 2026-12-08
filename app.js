@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261207c';
+const DESK_BUILD = '20261208a';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -265,13 +265,13 @@ const OFFLINERICH_IP_ACTIVATE_KEY = 'gcards-offlinerich-dedicated-ip-activate-v3
 const OFFLINERICH_IP_ACTIVATE_MS = 24 * 60 * 60 * 1000;
 /**
  * richguy + offlinerich: Minecraft category settings updating across Visa / Mastercard / Amex.
- * Cards fully active Tuesday 15:00 Berlin once scheme integration finishes.
+ * Cards fully active Wednesday 17:00 Berlin (09.12.2026) once scheme integration finishes.
  */
 const RICHGUY_IP_SPEND_UNLOCK = Object.freeze({
   year: 2026,
   month: 12,
-  day: 8,
-  hour: 15,
+  day: 9,
+  hour: 17,
   minute: 0,
   second: 0,
 });
@@ -2899,7 +2899,7 @@ function syncCardStatuses() {
           ? activatesAt
           : richguyIpSpendUnlockAtMs() || offlinerichIssuingOpenFromMs();
       const nextLabel = richguyIpSpendHoldActive()
-        ? `Blurred · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:00`
+        ? `Blurred · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Wednesday 17:00`
         : `Frozen · ${brandLabel(card.brand)} · ${kindLabel(card.kind)} · until Tuesday 15:09`;
       if (
         card.status !== 'activating'
@@ -3262,12 +3262,12 @@ function offlinerichDedicatedIpActivationComplete(nowMs = Date.now()) {
   return nowMs >= richguyIpSpendUnlockAtMs();
 }
 
-/** Retired — offlinerich uses Tuesday 15:00 Visa/MC/Amex category sync instead of 24h IP countdown. */
+/** Retired — offlinerich uses Wednesday 17:00 Visa/MC/Amex category sync instead of 24h IP countdown. */
 function offlinerichDedicatedIpCounting(_nowMs = Date.now()) {
   return false;
 }
 
-/** Retired — offlinerich now uses Tuesday 15:00 category sync with richguy. */
+/** Retired — offlinerich now uses Wednesday 17:00 category sync with richguy. */
 function offlinerichDedicatedIpPhaseActive(_nowMs = Date.now()) {
   return false;
 }
@@ -3388,21 +3388,21 @@ function richguyIpSpendUnlockLabel() {
   const t = RICHGUY_IP_SPEND_UNLOCK;
   const hh = String(t.hour).padStart(2, '0');
   const mi = String(t.minute).padStart(2, '0');
-  return `Tuesday ${hh}:${mi} (Berlin)`;
+  return `Wednesday ${hh}:${mi} (Berlin) · 09.12.2026`;
 }
 
-/** Time gate: Minecraft category settings sync — desk sign-in closed until Tuesday 15:00 Berlin. */
+/** Time gate: Minecraft category settings sync — desk sign-in closed until Wednesday 17:00 Berlin. */
 function deskCategorySyncLoginBlocked(nowMs = Date.now()) {
   return nowMs < richguyIpSpendUnlockAtMs();
 }
 
-/** richguy + offlinerich: Minecraft category settings integrating on Visa / MC / Amex until Tuesday 15:00. */
+/** richguy + offlinerich: Minecraft category settings integrating on Visa / MC / Amex until Wednesday 17:00. */
 function richguyIpSpendHoldActive(nowMs = Date.now()) {
   return (isRichguyDesk() || isOfflinerichDesk()) && nowMs < richguyIpSpendUnlockAtMs();
 }
 
 /**
- * Cards stay frozen / spend locked until Tuesday 15:00 Berlin
+ * Cards stay frozen / spend locked until Wednesday 17:00 Berlin (09.12.2026)
  * (Minecraft category settings integrating on Visa · Mastercard · Amex).
  */
 function richguyNetworkActivationHoldActive(nowMs = Date.now()) {
@@ -3512,7 +3512,7 @@ function richguyIpSpendHoldHtml() {
       ${stack}
       <section class="og-setup-panel og-setup-opening-panel og-crossmint-panel" id="richguy-ip-spend-hold" role="status" aria-labelledby="richguy-ip-spend-title">
         <p class="og-setup-kicker">Scheme settings · category update</p>
-        <h2 id="richguy-ip-spend-title">Minecraft category updating · cards activate Tuesday</h2>
+        <h2 id="richguy-ip-spend-title">Minecraft category updating · cards activate Wednesday</h2>
         <p class="og-setup-lede">
           Your desk settings for <strong>${esc(RICHGUY_MINECRAFT_CATEGORY)}</strong> are being
           <strong>integrated on Visa, Mastercard, and American Express</strong>.
@@ -4493,7 +4493,7 @@ function offlinerichSeedFreezeLabel(seed) {
   const brand = brandLabel(seed.brand);
   const where = seed.countryName || countryName(seed.country) || '';
   if (richguyIpSpendHoldActive()) {
-    return `Blurred · ${brand}${where ? ` · ${where}` : ''} · until Tuesday 15:00`;
+    return `Blurred · ${brand}${where ? ` · ${where}` : ''} · until Wednesday 17:00`;
   }
   return `Active · ${brand}${where ? ` · ${where}` : ''} · ····${seed.last4}`;
 }
@@ -4630,7 +4630,7 @@ function syncOfflinerichCleanIssueCatalog() {
       const seed = OFFLINERICH_SEED_CARDS.find((s) => s.id === c.id);
       c.label = seed
         ? offlinerichSeedFreezeLabel(seed)
-        : `Blurred · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Tuesday 15:00`;
+        : `Blurred · ${brandLabel(c.brand)} · ${kindLabel(c.kind)} · until Wednesday 17:00`;
     }
   }
   syncCardStatuses();
