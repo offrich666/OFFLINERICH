@@ -1,12 +1,17 @@
-const rows = [
-  { item: "Case review", value: "Free" },
-  { item: "Tracing & evidence file", value: "No upfront charge" },
-  { item: "Claims & representation", value: "No upfront charge" },
-  { item: "If funds are recovered", value: "Agreed success fee" },
-  { item: "If nothing is recovered", value: "Nothing to pay" },
-];
+"use client";
+
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function Fees() {
+  const t = useT();
+  const rows = [
+    { item: t("fees.review"), value: t("fees.reviewValue") },
+    { item: t("fees.tracing"), value: t("fees.tracingValue") },
+    { item: t("fees.claims"), value: t("fees.claimsValue") },
+    { item: t("fees.recovered"), value: t("fees.recoveredValue") },
+    { item: t("fees.none"), value: t("fees.noneValue") },
+  ];
+
   return (
     <section className="section pt-0">
       <div className="section-inner">

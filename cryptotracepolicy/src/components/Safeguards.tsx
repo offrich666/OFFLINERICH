@@ -1,36 +1,27 @@
-const safeguards = [
-  {
-    title: "We never charge upfront",
-    body: "No registration, release, tax, or unlocking fees. If anyone asks for payment before funds are returned, it is not CryptoTracepolicy.",
-  },
-  {
-    title: "We never ask for private keys",
-    body: "We will never request your seed phrase, wallet password, or remote access to your device.",
-  },
-  {
-    title: "We never guarantee results",
-    body: "Every case is different. Anyone promising a guaranteed full recovery is misleading you.",
-  },
-  {
-    title: "We do not cold-call victims",
-    body: "We do not contact people unprompted about their losses. Engagement always starts with you.",
-  },
-];
+"use client";
+
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function Safeguards() {
+  const t = useT();
+  const safeguards = [
+    { title: t("safeguards.1.title"), body: t("safeguards.1.body") },
+    { title: t("safeguards.2.title"), body: t("safeguards.2.body") },
+    { title: t("safeguards.3.title"), body: t("safeguards.3.body") },
+    { title: t("safeguards.4.title"), body: t("safeguards.4.body") },
+  ];
+
   return (
     <section id="safeguards" className="section bg-ink text-limestone">
       <div className="section-inner">
         <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-soft">
-          Safeguards
+          {t("safeguards.eyebrow")}
         </p>
         <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl">
-          Beware of recovery scams.
+          {t("safeguards.title")}
         </h2>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-limestone/70 md:text-lg">
-          Fraud victims are often targeted a second time by fake recovery
-          services. These are the standards we hold ourselves to. Use them to
-          judge anyone who offers to get your money back.
+          {t("safeguards.body")}
         </p>
 
         <div className="mt-12 grid gap-8 md:grid-cols-2">

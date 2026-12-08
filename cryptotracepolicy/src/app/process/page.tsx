@@ -1,22 +1,20 @@
-import type { Metadata } from "next";
+"use client";
+
 import { PageHero } from "@/components/PageHero";
 import { Process } from "@/components/Process";
-
-export const metadata: Metadata = {
-  title: "How recovery works",
-  description:
-    "CryptoTracepolicy process: confidential review, tracing and evidence, claims, and settlement.",
-};
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export default function ProcessPage() {
+  const t = useT();
+
   return (
     <>
       <PageHero
-        eyebrow="Process"
-        title="A structured path from loss to recovery."
-        description="Whether funds left as crypto, card, or bank transfer, CTP runs a clear desk process with evidence at every stage."
-        secondaryHref="/case-review"
-        secondaryLabel="Start a case review"
+        eyebrow={t("page.process.eyebrow")}
+        title={t("page.process.title")}
+        description={t("page.process.body")}
+        primaryHref="/case-review"
+        primaryLabel={t("page.process.cta")}
       />
       <Process />
     </>

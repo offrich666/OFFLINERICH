@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 type FormState = {
   name: string;
@@ -25,6 +26,7 @@ const initialState: FormState = {
 };
 
 export function CaseReviewForm() {
+  const t = useT();
   const [form, setForm] = useState<FormState>(initialState);
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function CaseReviewForm() {
           error?: string;
         };
         if (!response.ok || !data.success || !data.referenceId) {
-          setError(data.error || "Could not submit case review.");
+          setError(data.error || t("form.errorGeneric"));
           return;
         }
         setReferenceId(data.referenceId);
@@ -63,7 +65,7 @@ export function CaseReviewForm() {
             ?.scrollIntoView({ behavior: "smooth", block: "center" });
         });
       } catch {
-        setError("Network error while submitting your case review.");
+        setError(t("form.errorNetwork"));
       }
     });
   }
@@ -73,24 +75,13 @@ export function CaseReviewForm() {
       <div className="section-inner grid gap-10 lg:grid-cols-[0.85fr_1.15fr]">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-ink">
-            Before you submit
+            {t("form.before")}
           </h2>
           <ul className="mt-6 space-y-4 text-sm text-mist">
-            <li className="border-l-2 border-accent pl-4">
-              Act quickly. The sooner a case is reported, the better the chance
-              of freezing funds.
-            </li>
-            <li className="border-l-2 border-accent pl-4">
-              Keep statements, payment records, platform screenshots, and
-              messages ready for follow-up.
-            </li>
-            <li className="border-l-2 border-accent pl-4">
-              Stop all further payments to the platform, including any withdrawal
-              fees.
-            </li>
-            <li className="border-l-2 border-accent pl-4">
-              Report the fraud to your bank and to Action Fraud (UK) or IC3 (US).
-            </li>
+            <li className="border-l-2 border-accent pl-4">{t("form.tip1")}</li>
+            <li className="border-l-2 border-accent pl-4">{t("form.tip2")}</li>
+            <li className="border-l-2 border-accent pl-4">{t("form.tip3")}</li>
+            <li className="border-l-2 border-accent pl-4">{t("form.tip4")}</li>
           </ul>
         </div>
 
@@ -100,17 +91,14 @@ export function CaseReviewForm() {
           noValidate
         >
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
-            Case review request
+            {t("form.eyebrow")}
           </p>
-          <p className="mt-3 text-sm text-mist">
-            Include how you paid and key dates. Never send passwords, seed
-            phrases, or private keys.
-          </p>
+          <p className="mt-3 text-sm text-mist">{t("form.intro")}</p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="name">
-                Full name
+                {t("form.name")}
               </label>
               <input
                 id="name"
@@ -122,7 +110,7 @@ export function CaseReviewForm() {
             </div>
             <div>
               <label className="label" htmlFor="email">
-                Email
+                {t("form.email")}
               </label>
               <input
                 id="email"
@@ -135,7 +123,7 @@ export function CaseReviewForm() {
             </div>
             <div>
               <label className="label" htmlFor="phone">
-                Phone (optional)
+                {t("form.phone")}
               </label>
               <input
                 id="phone"
@@ -146,7 +134,7 @@ export function CaseReviewForm() {
             </div>
             <div>
               <label className="label" htmlFor="country">
-                Country of residence
+                {t("form.country")}
               </label>
               <input
                 id="country"
@@ -158,7 +146,7 @@ export function CaseReviewForm() {
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="lossType">
-                Type of loss
+                {t("form.lossType")}
               </label>
               <select
                 id="lossType"
@@ -168,31 +156,41 @@ export function CaseReviewForm() {
                 onChange={(e) => update("lossType", e.target.value)}
               >
                 <option value="" disabled>
-                  Select the closest match
+                  {t("form.lossTypePlaceholder")}
                 </option>
-                <option>Fake investment or trading platform</option>
-                <option>Card payment to fraudulent merchant</option>
-                <option>Bank transfer / APP scam</option>
-                <option>Romance or pig-butchering scheme</option>
-                <option>Impersonation or phishing</option>
-                <option>Other</option>
+                <option value="Fake investment or trading platform">
+                  {t("form.loss.fake")}
+                </option>
+                <option value="Card payment to fraudulent merchant">
+                  {t("form.loss.card")}
+                </option>
+                <option value="Bank transfer / APP scam">
+                  {t("form.loss.bank")}
+                </option>
+                <option value="Romance or pig-butchering scheme">
+                  {t("form.loss.romance")}
+                </option>
+                <option value="Impersonation or phishing">
+                  {t("form.loss.phish")}
+                </option>
+                <option value="Other">{t("form.loss.other")}</option>
               </select>
             </div>
             <div>
               <label className="label" htmlFor="lossAmount">
-                Approximate loss
+                {t("form.amount")}
               </label>
               <input
                 id="lossAmount"
                 className="field"
-                placeholder="e.g. £12,500"
+                placeholder={t("form.amountPh")}
                 value={form.lossAmount}
                 onChange={(e) => update("lossAmount", e.target.value)}
               />
             </div>
             <div>
               <label className="label" htmlFor="paymentMethod">
-                Payment method
+                {t("form.payment")}
               </label>
               <select
                 id="paymentMethod"
@@ -202,24 +200,24 @@ export function CaseReviewForm() {
                 onChange={(e) => update("paymentMethod", e.target.value)}
               >
                 <option value="" disabled>
-                  Select how you paid
+                  {t("form.paymentPlaceholder")}
                 </option>
-                <option>Debit / credit card</option>
-                <option>Bank transfer</option>
-                <option>Crypto</option>
-                <option>Mixed</option>
-                <option>Other</option>
+                <option value="Debit / credit card">{t("form.pay.card")}</option>
+                <option value="Bank transfer">{t("form.pay.bank")}</option>
+                <option value="Crypto">{t("form.pay.crypto")}</option>
+                <option value="Mixed">{t("form.pay.mixed")}</option>
+                <option value="Other">{t("form.pay.other")}</option>
               </select>
             </div>
             <div className="sm:col-span-2">
               <label className="label" htmlFor="summary">
-                What happened
+                {t("form.summary")}
               </label>
               <textarea
                 id="summary"
                 className="field min-h-[140px] resize-y"
                 required
-                placeholder="Briefly describe the platform, how you were contacted, and what you paid."
+                placeholder={t("form.summaryPh")}
                 value={form.summary}
                 onChange={(e) => update("summary", e.target.value)}
               />
@@ -237,7 +235,7 @@ export function CaseReviewForm() {
               role="status"
               className="mt-4 border border-accent/40 bg-accent/10 px-4 py-4 text-sm text-ink"
             >
-              Case review received. Reference ID:{" "}
+              {t("form.success")}{" "}
               <span className="font-mono font-medium">{referenceId}</span>
             </p>
           ) : null}
@@ -247,7 +245,7 @@ export function CaseReviewForm() {
             className="cta-button mt-6 w-full sm:w-auto"
             disabled={pending}
           >
-            {pending ? "Submitting…" : "Request a case review"}
+            {pending ? t("form.submitting") : t("form.submit")}
           </button>
         </form>
       </div>

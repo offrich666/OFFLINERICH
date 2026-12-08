@@ -1,22 +1,19 @@
-import type { Metadata } from "next";
+"use client";
+
 import { PageHero } from "@/components/PageHero";
 import { Offices } from "@/components/Offices";
-
-export const metadata: Metadata = {
-  title: "About",
-  description:
-    "CryptoTracepolicy offices in the United Kingdom and California, working across 12 countries on crypto and bank recovery.",
-};
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export default function AboutPage() {
+  const t = useT();
+
   return (
     <>
       <PageHero
-        eyebrow="About CTP"
-        title="Founded for serious recovery work across crypto and banking rails."
-        description="CryptoTracepolicy operates from the United Kingdom with a California branch, coordinating claims across exchanges, banks, and authorities."
-        secondaryHref="/case-review"
-        secondaryLabel="Request a case review"
+        eyebrow={t("page.about.eyebrow")}
+        title={t("page.about.title")}
+        description={t("page.about.body")}
+        primaryLabel={t("page.about.cta")}
       />
       <Offices />
     </>

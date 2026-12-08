@@ -1,27 +1,16 @@
-const steps = [
-  {
-    n: "01",
-    title: "Confidential case review",
-    body: "You tell us what happened. A case officer reviews your account, transaction records, and correspondence, and tells you plainly whether there is a realistic route to recovery.",
-  },
-  {
-    n: "02",
-    title: "Tracing and evidence",
-    body: "We follow the flow of funds across wallets, exchanges, and payment processors, and assemble a structured evidence file that banks, exchanges, and authorities can act on.",
-  },
-  {
-    n: "03",
-    title: "Claims and representation",
-    body: "Acting as your intermediary, we file disputes and refund claims, engage the exchanges and payment providers involved, and coordinate with legal partners and law enforcement where required.",
-  },
-  {
-    n: "04",
-    title: "Resolution and settlement",
-    body: "Recovered funds are returned to an account in your own name. Our success fee, agreed in writing at the start, is only due once you have received funds.",
-  },
-];
+"use client";
+
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function Process() {
+  const t = useT();
+  const steps = [
+    { n: "01", title: t("process.1.title"), body: t("process.1.body") },
+    { n: "02", title: t("process.2.title"), body: t("process.2.body") },
+    { n: "03", title: t("process.3.title"), body: t("process.3.body") },
+    { n: "04", title: t("process.4.title"), body: t("process.4.body") },
+  ];
+
   return (
     <section className="section">
       <div className="section-inner">

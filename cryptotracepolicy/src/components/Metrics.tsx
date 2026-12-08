@@ -1,11 +1,16 @@
-const metrics = [
-  { value: "12+", label: "Countries of operation" },
-  { value: "2", label: "Core offices: UK & California" },
-  { value: "£0", label: "Upfront fees, ever" },
-  { value: "0%", label: "Fee if nothing is recovered" },
-];
+"use client";
+
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function Metrics() {
+  const t = useT();
+  const metrics = [
+    { value: "12+", label: t("metrics.countries") },
+    { value: "3", label: t("metrics.offices") },
+    { value: "£0", label: t("metrics.upfront") },
+    { value: "0%", label: t("metrics.ifNone") },
+  ];
+
   return (
     <section className="px-5 pb-8 md:px-6">
       <div className="section-inner overflow-hidden border border-line bg-white/55">

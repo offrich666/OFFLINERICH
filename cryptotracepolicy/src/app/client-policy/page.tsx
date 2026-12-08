@@ -1,55 +1,29 @@
-import type { Metadata } from "next";
+"use client";
+
 import Link from "next/link";
-
-export const metadata: Metadata = {
-  title: "Client policy",
-  description:
-    "CryptoTracepolicy client policy covering confidentiality, evidence handling, fees, and engagement standards.",
-};
-
-const sections = [
-  {
-    title: "Who we are",
-    body: "CryptoTracepolicy (CTP) provides fraud recovery support, including case review, blockchain tracing, card chargebacks, authorised push payment claims, exchange and bank liaison, and structured claims assistance. We are not a law firm unless a specific engagement with a licensed partner firm is confirmed in writing.",
-  },
-  {
-    title: "Confidentiality",
-    body: "Case materials are treated as confidential. We share details only with parties needed to pursue a claim, such as banks, payment providers, exchanges, legal partners, or authorities, and only with your agreement or where required by law.",
-  },
-  {
-    title: "Evidence you should provide",
-    body: "Useful materials include bank or card statements, payment references, screenshots, emails, and chat logs. Never send seed phrases, private keys, wallet passwords, or remote-access credentials.",
-  },
-  {
-    title: "Fees",
-    body: "The initial case review is free. Active recovery work is typically success-fee based. Any fee percentage is agreed in writing before work begins. If no funds are recovered, you pay nothing under a pure success-fee engagement.",
-  },
-  {
-    title: "No guarantees",
-    body: "Recovery is not guaranteed. Outcomes depend on payment method, timing, destination of funds, cooperation from third parties, and jurisdictional factors. Anyone promising a certain full recovery is not following CTP standards.",
-  },
-  {
-    title: "Communications",
-    body: "Engagement begins when you contact us. CTP does not cold-call victims about alleged losses. Be cautious of impersonators requesting upfront payment or private keys.",
-  },
-  {
-    title: "Data retention",
-    body: "Case submissions are accepted through the secure intake API and are not written to downloadable website files. Production deployments should route intake to secured case systems with retention limits aligned to the case lifecycle and legal requirements.",
-  },
-];
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export default function ClientPolicyPage() {
+  const t = useT();
+  const sections = [
+    { title: t("page.policy.1.title"), body: t("page.policy.1.body") },
+    { title: t("page.policy.2.title"), body: t("page.policy.2.body") },
+    { title: t("page.policy.3.title"), body: t("page.policy.3.body") },
+    { title: t("page.policy.4.title"), body: t("page.policy.4.body") },
+    { title: t("page.policy.5.title"), body: t("page.policy.5.body") },
+    { title: t("page.policy.6.title"), body: t("page.policy.6.body") },
+    { title: t("page.policy.7.title"), body: t("page.policy.7.body") },
+  ];
+
   return (
     <div className="section">
       <div className="section-inner max-w-3xl">
-        <p className="eyebrow">Client policy</p>
+        <p className="eyebrow">{t("page.policy.eyebrow")}</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight text-ink md:text-5xl">
-          How CryptoTracepolicy works with clients.
+          {t("page.policy.title")}
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-mist">
-          This page summarises the standards that govern case reviews, evidence
-          handling, fees, and communications. Request a case review only after
-          reading these points.
+          {t("page.policy.intro")}
         </p>
 
         <div className="mt-12 space-y-10">
@@ -70,10 +44,10 @@ export default function ClientPolicyPage() {
 
         <div className="mt-12 flex flex-wrap gap-3">
           <Link href="/case-review" className="cta-button">
-            Request a case review
+            {t("nav.cta")}
           </Link>
           <Link href="/" className="ghost-button">
-            Back to home
+            {t("page.policy.home")}
           </Link>
         </div>
       </div>

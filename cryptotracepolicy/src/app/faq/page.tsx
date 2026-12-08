@@ -1,22 +1,20 @@
-import type { Metadata } from "next";
+"use client";
+
 import { PageHero } from "@/components/PageHero";
 import { Faq } from "@/components/Faq";
-
-export const metadata: Metadata = {
-  title: "FAQ",
-  description:
-    "Answers about crypto and bank fraud recovery costs, timelines, documents, and confidentiality.",
-};
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export default function FaqPage() {
+  const t = useT();
+
   return (
     <>
       <PageHero
-        eyebrow="FAQ"
-        title="What clients ask us first."
-        description="Straight answers on recovery chances, fees, timelines, documents, and confidentiality."
-        secondaryHref="/case-review"
-        secondaryLabel="Request a case review"
+        eyebrow={t("page.faq.eyebrow")}
+        title={t("page.faq.title")}
+        description={t("page.faq.body")}
+        primaryHref="/case-review"
+        primaryLabel={t("page.faq.cta")}
       />
       <Faq />
     </>

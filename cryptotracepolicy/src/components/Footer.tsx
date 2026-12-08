@@ -1,38 +1,38 @@
+"use client";
+
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
-
-const columns = [
-  {
-    title: "Recovery",
-    links: [
-      { href: "/services", label: "Services" },
-      { href: "/bank-recovery", label: "Bank & card losses" },
-      { href: "/process", label: "How it works" },
-      { href: "/about", label: "About" },
-    ],
-  },
-  {
-    title: "Clients",
-    links: [
-      { href: "/case-review", label: "Request a case review" },
-      { href: "/fees", label: "Fees & safeguards" },
-      { href: "/faq", label: "FAQ" },
-      { href: "/client-policy", label: "Client policy" },
-    ],
-  },
-];
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function Footer() {
+  const t = useT();
+  const columns = [
+    {
+      title: t("footer.recovery"),
+      links: [
+        { href: "/services", label: t("footer.services") },
+        { href: "/bank-recovery", label: t("footer.bank") },
+        { href: "/process", label: t("footer.process") },
+        { href: "/about", label: t("footer.about") },
+      ],
+    },
+    {
+      title: t("footer.clients"),
+      links: [
+        { href: "/case-review", label: t("footer.case") },
+        { href: "/fees", label: t("footer.fees") },
+        { href: "/faq", label: t("footer.faq") },
+        { href: "/client-policy", label: t("footer.policy") },
+      ],
+    },
+  ];
+
   return (
     <footer className="border-t border-line bg-[#e8ebef]">
       <div className="section-inner grid gap-10 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr] md:px-6">
         <div className="max-w-md">
           <Logo />
-          <p className="mt-4 text-sm leading-relaxed text-mist">
-            CryptoTracepolicy recovers losses from investment fraud and crypto
-            scams through tracing, bank disputes, and structured claims. Success
-            fee only.
-          </p>
+          <p className="mt-4 text-sm leading-relaxed text-mist">{t("footer.blurb")}</p>
         </div>
         {columns.map((column) => (
           <div key={column.title}>
@@ -53,8 +53,8 @@ export function Footer() {
       </div>
       <div className="border-t border-line/80">
         <div className="section-inner flex flex-col gap-2 px-5 py-4 text-xs text-mist md:flex-row md:items-center md:justify-between md:px-6">
-          <p>© 2026 CryptoTracepolicy. All rights reserved.</p>
-          <p className="font-mono uppercase tracking-[0.12em]">CTP recovery desk</p>
+          <p>{t("footer.rights")}</p>
+          <p className="font-mono uppercase tracking-[0.12em]">{t("footer.desk")}</p>
         </div>
       </div>
     </footer>

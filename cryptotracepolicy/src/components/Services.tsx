@@ -1,37 +1,18 @@
-const services = [
-  {
-    n: "01",
-    title: "Fake investment and trading platforms",
-    body: "Fraudulent brokers, crypto trading dashboards, and managed-account schemes that show fictitious profits and block withdrawals.",
-  },
-  {
-    n: "02",
-    title: "Card and bank transfer disputes",
-    body: "Chargeback and authorised push payment claims for deposits made by card or bank transfer to fraudulent merchants and intermediaries.",
-  },
-  {
-    n: "03",
-    title: "Blockchain tracing reports",
-    body: "Forensic analysis of on-chain transactions to identify where funds went, which exchanges received them, and whether they can be frozen.",
-  },
-  {
-    n: "04",
-    title: "Romance and relationship scams",
-    body: "Long-con pig-butchering schemes in which a contact builds trust over weeks before steering the victim into a fake platform.",
-  },
-  {
-    n: "05",
-    title: "Impersonation and phishing",
-    body: "Losses from fake exchange support desks, cloned wallets, and impersonated financial institutions or public officials.",
-  },
-  {
-    n: "06",
-    title: "Authority and legal liaison",
-    body: "Preparing reports for police and regulators, and working with partner law firms when civil action or asset freezing orders are appropriate.",
-  },
-];
+"use client";
+
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function Services() {
+  const t = useT();
+  const services = [
+    { n: "01", title: t("services.1.title"), body: t("services.1.body") },
+    { n: "02", title: t("services.2.title"), body: t("services.2.body") },
+    { n: "03", title: t("services.3.title"), body: t("services.3.body") },
+    { n: "04", title: t("services.4.title"), body: t("services.4.body") },
+    { n: "05", title: t("services.5.title"), body: t("services.5.body") },
+    { n: "06", title: t("services.6.title"), body: t("services.6.body") },
+  ];
+
   return (
     <section className="section">
       <div className="section-inner">

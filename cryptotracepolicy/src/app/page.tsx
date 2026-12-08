@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { Hero } from "@/components/Hero";
 import { Metrics } from "@/components/Metrics";
@@ -7,8 +9,11 @@ import { Fees } from "@/components/Fees";
 import { Safeguards } from "@/components/Safeguards";
 import { Offices } from "@/components/Offices";
 import { Faq } from "@/components/Faq";
+import { useT } from "@/lib/i18n/LocaleProvider";
 
 export default function Home() {
+  const t = useT();
+
   return (
     <>
       <Hero />
@@ -16,14 +21,12 @@ export default function Home() {
 
       <section className="section pb-0">
         <div className="section-inner">
-          <p className="eyebrow">Process</p>
+          <p className="eyebrow">{t("home.processEyebrow")}</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            A structured path from loss to recovery.
+            {t("home.processTitle")}
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-mist md:text-lg">
-            Recovering funds from fraud is slow, technical work. We handle it
-            methodically, with a clear record at every stage, and with you
-            informed throughout.
+            {t("home.processBody")}
           </p>
         </div>
       </section>
@@ -31,9 +34,9 @@ export default function Home() {
 
       <section className="section pb-0">
         <div className="section-inner">
-          <p className="eyebrow">Services</p>
+          <p className="eyebrow">{t("home.servicesEyebrow")}</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            Specialists in investment fraud and crypto scams.
+            {t("home.servicesTitle")}
           </h2>
         </div>
       </section>
@@ -41,14 +44,12 @@ export default function Home() {
 
       <section className="section pb-0">
         <div className="section-inner">
-          <p className="eyebrow">Fees</p>
+          <p className="eyebrow">{t("home.feesEyebrow")}</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            No upfront fees. Success fee only.
+            {t("home.feesTitle")}
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-mist md:text-lg">
-            Victims of fraud should not have to pay again to pursue their own
-            money. We are paid an agreed percentage of funds actually returned
-            to you.
+            {t("home.feesBody")}
           </p>
         </div>
       </section>
@@ -58,9 +59,9 @@ export default function Home() {
 
       <section className="section pb-0">
         <div className="section-inner">
-          <p className="eyebrow">Offices</p>
+          <p className="eyebrow">{t("home.officesEyebrow")}</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            Founded in the United Kingdom. Working across 12 countries.
+            {t("home.officesTitle")}
           </h2>
         </div>
       </section>
@@ -68,9 +69,9 @@ export default function Home() {
 
       <section className="section pb-0">
         <div className="section-inner">
-          <p className="eyebrow">FAQ</p>
+          <p className="eyebrow">{t("home.faqEyebrow")}</p>
           <h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight text-ink md:text-4xl">
-            What clients ask us first.
+            {t("home.faqTitle")}
           </h2>
         </div>
       </section>
@@ -80,19 +81,16 @@ export default function Home() {
         <div className="section-inner flex flex-col gap-6 border-t border-line pt-12 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">
             <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-3xl">
-              Request a confidential case review.
+              {t("home.ctaTitle")}
             </h2>
-            <p className="mt-3 text-mist">
-              Tell us what happened. A case officer will review the details and
-              contact you with an honest assessment. No charge and no obligation.
-            </p>
+            <p className="mt-3 text-mist">{t("home.ctaBody")}</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link href="/case-review" className="cta-button">
-              Request a case review
+              {t("nav.cta")}
             </Link>
             <Link href="/fees" className="ghost-button">
-              Fees &amp; safeguards
+              {t("home.ctaFees")}
             </Link>
           </div>
         </div>

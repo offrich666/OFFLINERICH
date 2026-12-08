@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 type PageHeroProps = {
@@ -15,7 +17,7 @@ export function PageHero({
   title,
   description,
   primaryHref = "/case-review",
-  primaryLabel = "Request a case review",
+  primaryLabel,
   secondaryHref,
   secondaryLabel,
 }: PageHeroProps) {
@@ -30,9 +32,11 @@ export function PageHero({
           {description}
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={primaryHref} className="cta-button">
-            {primaryLabel}
-          </Link>
+          {primaryLabel ? (
+            <Link href={primaryHref} className="cta-button">
+              {primaryLabel}
+            </Link>
+          ) : null}
           {secondaryHref && secondaryLabel ? (
             <Link href={secondaryHref} className="ghost-button">
               {secondaryLabel}
