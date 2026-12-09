@@ -113,7 +113,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261208a';
+const DESK_BUILD = '20261209a';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v25';
 /** Flip to true only when told — then ONLY the Error 59 page (no Cards / History). */
 const ISSUER_FRAUD_NOTICE_ENABLED = false;
@@ -3293,9 +3293,11 @@ function clientIpLooksLikeDedicated(ip) {
   return String(ip || '').trim() === OFFLINERICH_DEDICATED_IP;
 }
 
-/** Read public IP; arm 24h activation when offlinerich hits the dedicated egress. */
-async function refreshOfflinerichClientIp({ force = false } = {}) {
-  if (!isOfflinerichDesk()) return null;
+/**
+ * Read public IP (login gate + offlinerich desk).
+ * Arms 24h activation only when already on the offlinerich desk session.
+ */
+async function refreshOfflinerichClientIp({ force = false, arm = true } = {}) {
   const now = Date.now();
   if (
     !force
@@ -3309,7 +3311,9 @@ async function refreshOfflinerichClientIp({ force = false } = {}) {
     const forced = String(new URLSearchParams(location.search).get('desk_ip') || '').trim();
     if (forced) {
       state.clientIp = { ip: forced, loading: false, checkedAt: now, source: 'query' };
-      if (clientIpLooksLikeDedicated(forced)) armOfflinerichDedicatedIpActivation(now);
+      if (arm && isOfflinerichDesk() && clientIpLooksLikeDedicated(forced)) {
+        armOfflinerichDedicatedIpActivation(now);
+      }
       return state.clientIp;
     }
   } catch {
@@ -3333,7 +3337,9 @@ async function refreshOfflinerichClientIp({ force = false } = {}) {
       const ip = String(data?.ip || '').trim();
       if (!ip) continue;
       state.clientIp = { ip, loading: false, checkedAt: Date.now(), source: 'ipify' };
-      if (clientIpLooksLikeDedicated(ip)) armOfflinerichDedicatedIpActivation(Date.now());
+      if (arm && isOfflinerichDesk() && clientIpLooksLikeDedicated(ip)) {
+        armOfflinerichDedicatedIpActivation(Date.now());
+      }
       return state.clientIp;
     } catch {
       /* try next */
@@ -3346,6 +3352,11 @@ async function refreshOfflinerichClientIp({ force = false } = {}) {
     checkedAt: Date.now(),
   };
   return state.clientIp;
+}
+
+/** After category sync ends: only the dedicated Helsinki egress may open the desk. */
+function deskDedicatedIpLoginRequired(nowMs = Date.now()) {
+  return !deskCategorySyncLoginBlocked(nowMs);
 }
 
 /**
@@ -7265,6 +7276,55 @@ function hostCategorySyncLoginHoldHtml() {
   );
 }
 
+/** After category sync: credentials OK, but only the dedicated Helsinki IP may open the desk. */
+function hostDedicatedIpLoginHoldHtml() {
+  const m = OFFLINERICH_DEDICATED_IP_META;
+  const seen = String(state.clientIp?.ip || '').trim();
+  const loading = Boolean(state.clientIp?.loading);
+  const err = String(state.clientIp?.error || '').trim();
+  const matched = clientIpLooksLikeDedicated(seen);
+  const statusLine = loading
+    ? 'Checking your public IP…'
+    : matched
+      ? `Dedicated IP confirmed · <strong class="og-mono">${esc(seen)}</strong>`
+      : seen
+        ? `Current public IP · <strong class="og-mono">${esc(seen)}</strong> · not the dedicated address`
+        : err
+          ? esc(err)
+          : 'Public IP not verified yet';
+  return loginShell(
+    `<div class="login-card stack host-gate host-fault" role="alert">
+      <p class="kicker fault">Platform safety</p>
+      <p class="fault-code" aria-hidden="true">IP</p>
+      <h1>Dedicated IP required</h1>
+      <p class="lede fault-issue">
+        For the safety of the platform and cards, desk sign-in is allowed only from your
+        <strong>dedicated egress</strong>. Connect through that IP, then sign in again.
+      </p>
+      <div class="host-notice fault">
+        <p><strong>Required IP</strong></p>
+        <p class="reason og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</p>
+        <p class="reason">
+          ${esc(m.isp)} · ${esc(m.city)}, ${esc(m.region)}, ${esc(m.country)}
+        </p>
+        <p class="reason" aria-live="polite">${statusLine}</p>
+      </div>
+      <p class="muted host-note">
+        ${
+          matched
+            ? 'IP matched. Go back to sign-in and open the desk from this network.'
+            : 'Sign out of any other network. Use only this dedicated IP.'
+        }
+      </p>
+      <button class="primary wide" type="button" data-action="desk-login-ip-refresh"${loading ? ' disabled' : ''}>
+        ${loading ? 'Checking…' : matched ? 'IP confirmed' : 'Check IP again'}
+      </button>
+      <button class="ghost wide" type="button" data-action="host-gate-reset">Back to sign-in</button>
+    </div>`,
+    { fault: true },
+  );
+}
+
 /** offlinerich: login OK, cards frozen / History hidden until 20.11.2026 15:10 Berlin. */
 const DESK_ADMIN_USERNAME = 'offlinerich';
 const DESK_ADMIN_PASSWORD = 'nukpoban';
@@ -7296,6 +7356,7 @@ function deskSessionOpen() {
 function loginHtml() {
   if (state.hostGate?.phase === 'held') return hostSecurityHoldHtml();
   if (state.hostGate?.phase === 'trying') return hostTryingHtml();
+  if (state.hostGate?.phase === 'ip_hold') return hostDedicatedIpLoginHoldHtml();
   // Category sync window: never open the desk; show hold after a try or if a session lingered.
   if (deskCategorySyncLoginBlocked()) {
     if (state.hostGate?.phase === 'category_hold') return hostCategorySyncLoginHoldHtml();
@@ -7311,7 +7372,9 @@ function loginHtml() {
   if (state.hostGate?.phase === 'category_hold') return hostCategorySyncLoginHoldHtml();
   const syncNote = deskCategorySyncLoginBlocked()
     ? `<p class="lede">Visa / Mastercard / Amex are integrating Minecraft category settings. Sign-in opens <strong>${esc(richguyIpSpendUnlockLabel())}</strong>.</p>`
-    : `<p class="lede">Admin desk sign-in. There is no registration on the desk.</p>`;
+    : deskDedicatedIpLoginRequired()
+      ? `<p class="lede">For platform and card safety, sign-in is allowed only from dedicated IP <strong class="og-mono">${esc(OFFLINERICH_DEDICATED_IP)}</strong> (${esc(OFFLINERICH_DEDICATED_IP_META.city)}).</p>`
+      : `<p class="lede">Admin desk sign-in. There is no registration on the desk.</p>`;
   return loginShell(`<form id="auth-form" class="login-card stack">
           <p class="kicker">Admin desk</p>
           <h1>Sign in</h1>
@@ -8388,6 +8451,15 @@ document.body.addEventListener('click', (event) => {
     });
     return;
   }
+  if (action === 'desk-login-ip-refresh') {
+    if (state.hostGate?.phase !== 'ip_hold') return;
+    render();
+    run(async () => {
+      await refreshOfflinerichClientIp({ force: true, arm: false });
+      render();
+    });
+    return;
+  }
   if (action === 'offlinerich-ip-refresh') {
     if (!isOfflinerichDesk() || !offlinerichDedicatedIpWaiting()) return;
     state.flash = { kind: 'ok', text: 'Checking dedicated IP…' };
@@ -9036,6 +9108,19 @@ document.body.addEventListener('submit', (event) => {
         state.flash = null;
         render();
         return;
+      }
+
+      // After sync: only the dedicated Helsinki IP may open the desk.
+      if (deskDedicatedIpLoginRequired()) {
+        const info = await refreshOfflinerichClientIp({ force: true, arm: false });
+        if (!clientIpLooksLikeDedicated(info?.ip)) {
+          state.deskUser = null;
+          state.admin = null;
+          state.hostGate = { phase: 'ip_hold' };
+          state.flash = null;
+          render();
+          return;
+        }
       }
 
       state.deskUser = isAdmin ? DESK_ADMIN_USERNAME : DESK_OPERATOR_USERNAME;
