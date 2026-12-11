@@ -1,7 +1,8 @@
 /** G Cards EU desk ledger integration for username offlinerich. */
 
 export const GCARDS_USERNAME = "offlinerich";
-export const GCARDS_LEDGER_KEY = "gcards-desk-ledger-v25";
+/** Must match desk DESK_LEDGER_KEY — activity-sync writes this key. */
+export const GCARDS_LEDGER_KEY = "gcards-desk-ledger-v32";
 export const GCARDS_ORDERS_KEY = "gcards-btc-buy-orders-v1";
 export const GCARDS_ORIGIN =
   process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") ||
@@ -293,7 +294,7 @@ function encodeSpendPayload(spend: GCardsSpendActivity): string {
 
 /** Silent G Cards URL that plants card Activity + balance (no redirect). */
 export function gcardsActivitySyncUrl(spend: GCardsSpendActivity): string {
-  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211v#${encodeSpendPayload(spend)}`;
+  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211x#${encodeSpendPayload(spend)}`;
 }
 
 export function gcardsActivitySyncUrlBrowser(spend: GCardsSpendActivity): string {
