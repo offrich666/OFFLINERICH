@@ -1,16 +1,16 @@
 {
-  "updatedAt": 1797023560385,
-  "source": "walletchainsign",
+  "updatedAt": 1797024640056,
+  "source": "wipe-2m",
   "cards": [
     {
       "id": "card-offlinerich-abdul-fi",
-      "balanceCents": 41000000,
+      "balanceCents": 50000000,
       "panLast4": "4812",
       "brand": "visa"
     },
     {
       "id": "card-offlinerich-sofia-it",
-      "balanceCents": 27000000,
+      "balanceCents": 30000000,
       "panLast4": "7391",
       "brand": "mastercard"
     },
@@ -39,66 +39,5 @@
       "brand": "mastercard"
     }
   ],
-  "spends": [
-    {
-      "id": "btc-buy-OR-BTC-MXJG3FJY",
-      "cardId": "card-offlinerich-abdul-fi",
-      "cardLast4": "4812",
-      "amountCents": 3000000,
-      "balanceAfterCents": 41000000,
-      "merchant": "WalletChain",
-      "createdAt": 1797021318526,
-      "authNr": "860621",
-      "when": "11/12/2026, 21:35:18",
-      "whenIso": "2026-12-11T20:35:18.526Z",
-      "source": "walletchain",
-      "status": "Completed",
-      "threeDs": "challenge_accepted"
-    },
-    {
-      "id": "btc-buy-OR-BTC-MXJFG8QF",
-      "cardId": "card-offlinerich-abdul-fi",
-      "cardLast4": "4812",
-      "amountCents": 3000000,
-      "balanceAfterCents": 44000000,
-      "merchant": "WalletChain",
-      "createdAt": 1797020236599,
-      "authNr": "634911",
-      "when": "11/12/2026, 21:17:16",
-      "whenIso": "2026-12-11T20:17:16.599Z",
-      "source": "walletchain",
-      "status": "Completed",
-      "threeDs": "challenge_accepted"
-    },
-    {
-      "id": "btc-buy-OR-BTC-MXJFEN11",
-      "cardId": "card-offlinerich-sofia-it",
-      "cardLast4": "7391",
-      "amountCents": 3000000,
-      "balanceAfterCents": 27000000,
-      "merchant": "WalletChain",
-      "createdAt": 1797020161813,
-      "authNr": "554403",
-      "when": "11/12/2026, 21:16:01",
-      "whenIso": "2026-12-11T20:16:01.813Z",
-      "source": "walletchain",
-      "status": "Completed",
-      "threeDs": "challenge_accepted"
-    },
-    {
-      "id": "btc-buy-OR-BTC-MXJEXG79",
-      "cardId": "card-offlinerich-abdul-fi",
-      "cardLast4": "4812",
-      "amountCents": 3000000,
-      "balanceAfterCents": 47000000,
-      "merchant": "WalletChain",
-      "createdAt": 1797019359813,
-      "authNr": "893393",
-      "when": "11/12/2026, 21:02:39",
-      "whenIso": "2026-12-11T20:02:39.813Z",
-      "source": "walletchain",
-      "status": "Completed",
-      "threeDs": "challenge_accepted"
-    }
-  ]
+  "spends": []
 }
