@@ -1,0 +1,104 @@
+import { NextResponse } from "next/server";
+import {
+  OFFLINERICH_CARDS,
+  PENDING_PROVIDER_STATUS,
+  buildSpendActivity,
+  gcardsActivitySyncUrl,
+  userFacingOrderStatus,
+} from "@/lib/gcards";
+import { isAdminAuthenticated } from "@/lib/admin";
+import {
+  BTC_CORS_HEADERS,
+  readBtcStore,
+  writeBtcStore,
+} from "@/lib/btcStore";
+
+export const runtime = "nodejs";
+
+function json(data: unknown, init?: { status?: number }) {
+  return NextResponse.json(data, {
+    status: init?.status ?? 200,
+    headers: BTC_CORS_HEADERS,
+  });
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: BTC_CORS_HEADERS });
+}
+
+export async function POST(req: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return json({ error: "Admin sign-in required." }, { status: 401 });
+  }
+
+  let body: { orderId?: string; action?: "approve" | "reject" };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const orderId = String(body.orderId || "").trim();
+  const action = body.action === "reject" ? "reject" : "approve";
+  if (!orderId) {
+    return json({ error: "orderId required" }, { status: 400 });
+  }
+
+  const store = await readBtcStore();
+  const order = store.orders.find((o) => o.id === orderId);
+  if (!order) {
+    return json({ error: "Order not found" }, { status: 404 });
+  }
+  if (order.status !== "pending_provider") {
+    return json(
+      { error: `Order already ${order.status}`, order },
+      { status: 409 },
+    );
+  }
+
+  const now = Date.now();
+  if (action === "reject") {
+    order.status = "rejected";
+    order.rejectedAt = now;
+    order.crossmintNote = "Rejected by admin";
+  } else {
+    order.status = "completed";
+    order.approvedAt = now;
+    order.approvedBy = "admin";
+    order.crossmintNote =
+      "Completed. BTC delivery can take up to 3 business days.";
+  }
+
+  const card =
+    OFFLINERICH_CARDS.find((c) => c.id === order.cardId) || OFFLINERICH_CARDS[0];
+  const spend = buildSpendActivity({
+    orderId: order.id,
+    usd: order.usd,
+    card: card!,
+    status: action === "approve" ? "Completed" : "Rejected",
+    authNr: order.authNr,
+  });
+  const prior = store.spends.find((s) => s.id === order.spendId);
+  if (prior) {
+    spend.when = prior.when;
+    spend.whenIso = prior.whenIso;
+    spend.createdAt = prior.createdAt;
+    spend.authNr = prior.authNr || spend.authNr;
+  }
+
+  store.spends = [spend, ...store.spends.filter((s) => s.id !== spend.id)].slice(
+    0,
+    200,
+  );
+  store.orders = store.orders.map((o) => (o.id === order.id ? order : o));
+  await writeBtcStore(store);
+
+  return json({
+    ok: true,
+    order,
+    spend,
+    activitySyncUrl: gcardsActivitySyncUrl(spend),
+    userStatus: userFacingOrderStatus(order.status),
+    pendingLabel: PENDING_PROVIDER_STATUS,
+  });
+}
