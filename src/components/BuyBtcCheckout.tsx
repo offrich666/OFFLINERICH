@@ -16,6 +16,8 @@ import {
   BTC_PROCESS_MAX_MS,
   BTC_PROCESSING_STATUS,
   BTC_WAITING_FUNDS_STATUS,
+  CROSSMINT_TERMS_LINK_LABEL,
+  CROSSMINT_TERMS_URL,
   GCARDS_USERNAME,
   OFFLINERICH_CARDS,
   brandLabel,
@@ -480,7 +482,18 @@ export function BuyBtcCheckout() {
           }
           role="status"
         >
-          {flash}
+          <p className="btc-ok-copy">{flash}</p>
+          {flashKind === "ok" ? (
+            <p className="btc-ok-link">
+              <a
+                href={CROSSMINT_TERMS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {CROSSMINT_TERMS_LINK_LABEL}
+              </a>
+            </p>
+          ) : null}
         </div>
       ) : null}
 

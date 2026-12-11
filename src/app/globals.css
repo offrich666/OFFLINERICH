@@ -1349,6 +1349,30 @@ html.onramp-active .onramp-embed iframe {
   color: #3ecf8e;
   padding: 0.8rem 0.95rem;
   font-weight: 600;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.btc-ok-copy {
+  margin: 0;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.btc-ok-link {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.btc-ok-link a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.btc-ok-link a:hover {
+  color: #e4c48a;
 }
 
 .btc-fail {

@@ -87,9 +87,16 @@ export const COMPLETED_STATUS = "Completed";
 export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
+/** Provider terms (Europe / corporate settlement reference). */
+export const CROSSMINT_TERMS_URL =
+  "https://www.crossmint.com/legal/crossmint-terms-of-service/FRGUSAALLALLALL";
+
+export const CROSSMINT_TERMS_LINK_LABEL =
+  "Read provider Crossmint regulation / policy (updated)";
+
 /** Professional copy after a successful Buy BTC charge (no 3-D Secure step). */
 export const BTC_DELIVERY_USER_MESSAGE =
-  "Payment received. Your card was charged successfully. Bitcoin is preparing for delivery — funds usually arrive at your destination wallet within about 3 days. Track this purchase anytime in Transaction history.";
+  "Payment received. Your card was charged successfully. Bitcoin is preparing for delivery — funds usually arrive at your destination wallet within about 3 business days. As per Europe, this can take more time than usual due to security checks that keep things safe for corporate accounts and users. Track this purchase anytime in Transaction history.";
 
 export const BTC_WAITING_FUNDS_STATUS = "Waiting for funds to lift";
 export const BTC_PROCESSING_STATUS = "Processing payment…";
