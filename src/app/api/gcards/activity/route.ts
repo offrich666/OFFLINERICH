@@ -44,13 +44,24 @@ export async function GET() {
   const store = await readBtcStore();
   const user = await getCurrentUser();
 
-  // Hard-prune older demo activity so every offlinerich card starts at 0.
+  // Hard-prune older demo activity; always keep live 3-D Secure challenges.
   const nextSpends = store.spends
-    .filter((s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
+    .filter(
+      (s) =>
+        s.threeDs === THREE_DS_REQUIRED ||
+        Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
+    )
     .map(sanitizeSpendForClient);
-  const nextOrders = store.orders.filter(
-    (o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
-  );
+  const nextOrders = store.orders.filter((o) => {
+    const linked = nextSpends.some(
+      (s) => s.id === o.spendId || s.orderNr === o.id,
+    );
+    return (
+      linked ||
+      o.status === "pending_provider" ||
+      Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS
+    );
+  });
   if (
     nextSpends.length !== store.spends.length ||
     nextOrders.length !== store.orders.length

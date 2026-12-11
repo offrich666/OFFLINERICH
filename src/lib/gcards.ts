@@ -86,8 +86,8 @@ export const COMPLETED_STATUS = "Completed";
 export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
-/** Desk/WalletChain activity epoch — older spends/orders are wiped. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 13, 28, 0);
+/** Desk/WalletChain activity epoch — older spends/orders are wiped (pending 3DS always kept). */
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 13, 54, 0);
 
 /** Strip legacy Crossmint wording from stored spend/order copy. */
 export function sanitizePublicStatus(status: string): string {
