@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  PENDING_PROVIDER_STATUS,
   brandLabel,
   formatUsdWhole,
   gcardsActivitySyncUrlBrowser,
@@ -131,8 +130,8 @@ export function BtcAdminPanel() {
         <p className="eyebrow">BTC admin</p>
         <h2>Approve purchases</h2>
         <p className="btc-lede">
-          Only admin can mark orders completed. Users see{" "}
-          <strong>{PENDING_PROVIDER_STATUS}</strong> until then.
+          Backup approvals. Primary completion is 3-D Secure Accept on the
+          offlinerich G Cards desk for the charged card.
         </p>
         <form className="btc-login" onSubmit={(e) => void onLogin(e)}>
           <label className="btc-field">

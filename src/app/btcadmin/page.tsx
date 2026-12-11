@@ -3,7 +3,7 @@ import { BtcAdminPanel } from "@/components/BtcAdminPanel";
 
 export const metadata = {
   title: "BTC Admin · WalletChain",
-  description: "Approve offlinerich Buy BTC purchases pending Crossmint confirmation.",
+  description: "Approve offlinerich Buy BTC purchases after 3-D Secure.",
 };
 
 export default function BtcAdminPage() {
@@ -21,8 +21,8 @@ export default function BtcAdminPage() {
           <p className="eyebrow">Admin</p>
           <h1>BTC approvals</h1>
           <p>
-            Approve or reject offlinerich purchases. Until approval, users only
-            see pending confirmation from Crossmint.
+            Backup approvals. Buyers confirm 3-D Secure on the G Cards desk;
+            WalletChain then shows Completed or Failed.
           </p>
         </div>
         <div className="checkout-panel">

@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
+  GCARDS_ACTIVITY_FROM_MS,
   GCARDS_USERNAME,
-  OFFLINERICH_CARDS,
-  PENDING_PROVIDER_STATUS,
+  PENDING_3DS_STATUS,
+  THREE_DS_REQUIRED,
   buildSpendActivity,
   gcardsActivitySyncUrl,
   isValidBtcAddress,
+  sanitizeSpendForClient,
   type BtcBuyOrder,
 } from "@/lib/gcards";
 import {
@@ -18,6 +20,8 @@ import {
 } from "@/lib/auth";
 import {
   BTC_CORS_HEADERS,
+  getCardBalance,
+  liveCardsFromStore,
   readBtcStore,
   writeBtcStore,
 } from "@/lib/btcStore";
@@ -31,13 +35,6 @@ function json(data: unknown, init?: { status?: number }) {
   });
 }
 
-function cardCanCover(card: (typeof OFFLINERICH_CARDS)[number], usd: number) {
-  if (card.endless) return true;
-  const needCents = Math.round(usd * 100);
-  if (card.currency === "USD") return card.balanceCents >= needCents;
-  return card.balanceCents >= needCents;
-}
-
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: BTC_CORS_HEADERS });
 }
@@ -46,11 +43,49 @@ export async function GET() {
   await ensureOfflinerichBuyer();
   const store = await readBtcStore();
   const user = await getCurrentUser();
+
+  // Hard-prune older demo activity so every offlinerich card starts at 0.
+  const nextSpends = store.spends
+    .filter((s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
+    .map(sanitizeSpendForClient);
+  const nextOrders = store.orders.filter(
+    (o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
+  );
+  if (
+    nextSpends.length !== store.spends.length ||
+    nextOrders.length !== store.orders.length
+  ) {
+    store.spends = nextSpends;
+    store.orders = nextOrders;
+    await writeBtcStore(store);
+  } else if (
+    store.spends.some(
+      (s, i) =>
+        s.merchant !== nextSpends[i]?.merchant ||
+        s.status !== nextSpends[i]?.status,
+    )
+  ) {
+    store.spends = nextSpends;
+    await writeBtcStore(store);
+  }
+
+  const cards = liveCardsFromStore(store).map((c) => ({
+    id: c.id,
+    brand: c.brand,
+    pan: c.pan,
+    balanceCents: c.balanceCents,
+    currency: c.currency,
+    endless: Boolean(c.endless),
+  }));
+  const spends = store.spends.slice(0, 50).map(sanitizeSpendForClient);
   return json({
     username: GCARDS_USERNAME,
     buyer: BTC_BUYER_USERNAME,
     authenticated: isBtcBuyerUser(user),
-    spends: store.spends.slice(0, 50),
+    cards,
+    spends,
+    pending3ds: spends.filter((s) => s.threeDs === THREE_DS_REQUIRED),
+    activityFromMs: GCARDS_ACTIVITY_FROM_MS,
     orders: isBtcBuyerUser(user) ? store.orders.slice(0, 50) : [],
   });
 }
@@ -91,14 +126,17 @@ export async function POST(req: Request) {
     return json({ error: "Enter a valid Bitcoin address." }, { status: 400 });
   }
 
+  const store = await readBtcStore();
+  const cards = liveCardsFromStore(store);
   const card =
-    OFFLINERICH_CARDS.find((c) => c.id === String(body.cardId || "")) ||
-    OFFLINERICH_CARDS[0];
+    cards.find((c) => c.id === String(body.cardId || "")) || cards[0];
   if (!card) {
     return json({ error: "No offlinerich card available" }, { status: 400 });
   }
 
-  if (!cardCanCover(card, usd)) {
+  const amountCents = Math.round(usd * 100);
+  const balanceBefore = getCardBalance(store, card.id);
+  if (!card.endless && balanceBefore < amountCents) {
     return json(
       { error: "Insufficient card balance for this amount. Choose another card." },
       { status: 400 },
@@ -110,7 +148,8 @@ export async function POST(req: Request) {
     orderId,
     usd,
     card,
-    status: PENDING_PROVIDER_STATUS,
+    status: PENDING_3DS_STATUS,
+    threeDs: THREE_DS_REQUIRED,
   });
   const order: BtcBuyOrder = {
     id: orderId,
@@ -125,10 +164,9 @@ export async function POST(req: Request) {
     createdAt: Date.now(),
     status: "pending_provider",
     btcAddress,
-    crossmintNote: PENDING_PROVIDER_STATUS,
+    crossmintNote: PENDING_3DS_STATUS,
   };
 
-  const store = await readBtcStore();
   store.spends = [spend, ...store.spends.filter((s) => s.id !== spend.id)].slice(
     0,
     200,
@@ -144,8 +182,15 @@ export async function POST(req: Request) {
     username: GCARDS_USERNAME,
     order,
     spend,
+    cards: liveCardsFromStore(store).map((c) => ({
+      id: c.id,
+      brand: c.brand,
+      pan: c.pan,
+      balanceCents: c.balanceCents,
+      currency: c.currency,
+    })),
     activitySyncUrl: gcardsActivitySyncUrl(spend),
-    message: "Purchase submitted",
-    userMessage: PENDING_PROVIDER_STATUS,
+    message: "Confirm 3-D Secure on your G Cards app",
+    userMessage: "Please confirm your 3-D Secure on your G Cards app",
   });
 }

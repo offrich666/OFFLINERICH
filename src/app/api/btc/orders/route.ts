@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, isBtcBuyerUser } from "@/lib/auth";
 import { isAdminAuthenticated } from "@/lib/admin";
-import { userFacingOrderStatus } from "@/lib/gcards";
+import { GCARDS_ACTIVITY_FROM_MS, userFacingOrderStatus } from "@/lib/gcards";
 import { BTC_CORS_HEADERS, readBtcStore } from "@/lib/btcStore";
 
 export const runtime = "nodejs";
@@ -13,6 +13,10 @@ function json(data: unknown, init?: { status?: number }) {
   });
 }
 
+function recentOrders<T extends { createdAt?: number }>(orders: T[]) {
+  return orders.filter((o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS);
+}
+
 export async function GET() {
   const store = await readBtcStore();
   const admin = await isAdminAuthenticated();
@@ -21,7 +25,7 @@ export async function GET() {
   if (admin) {
     return json({
       role: "admin",
-      orders: store.orders.slice(0, 100).map((o) => ({
+      orders: recentOrders(store.orders).slice(0, 100).map((o) => ({
         ...o,
         userStatus: userFacingOrderStatus(o.status),
       })),
@@ -34,7 +38,7 @@ export async function GET() {
 
   return json({
     role: "buyer",
-    orders: store.orders
+    orders: recentOrders(store.orders)
       .filter((o) => o.userId === user!.id || o.username === "offlinerich")
       .slice(0, 100)
       .map((o) => ({
@@ -46,7 +50,6 @@ export async function GET() {
         createdAt: o.createdAt,
         status: o.status,
         userStatus: userFacingOrderStatus(o.status),
-        crossmintNote: o.crossmintNote,
         btcAddress: o.btcAddress,
         approvedAt: o.approvedAt,
       })),

@@ -1351,12 +1351,34 @@ html.onramp-active .onramp-embed iframe {
   font-weight: 600;
 }
 
+.btc-fail {
+  border: 1px solid rgba(220, 80, 80, 0.45);
+  background: rgba(220, 80, 80, 0.1);
+  color: #f0a0a0;
+  padding: 0.8rem 0.95rem;
+  font-weight: 600;
+}
+
 .btc-wait {
   border: 1px solid rgba(210, 180, 140, 0.4);
   background: rgba(210, 180, 140, 0.08);
   color: var(--gold);
   padding: 0.8rem 0.95rem;
   line-height: 1.45;
+}
+
+.btc-3ds-wait {
+  display: grid;
+  gap: 0.55rem;
+  border: 1px solid rgba(210, 180, 140, 0.35);
+  background: rgba(10, 11, 13, 0.55);
+  padding: 1rem 1.05rem;
+}
+
+.btc-3ds-wait h2 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.25rem;
 }
 
 .btc-lede {
@@ -1436,6 +1458,37 @@ html.onramp-active .onramp-embed iframe {
   opacity: 0;
   pointer-events: none;
   border: 0;
+}
+
+.btc-3ds-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(4, 5, 7, 0.72);
+}
+
+.btc-3ds-modal {
+  width: min(100%, 26rem);
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid var(--line);
+  background: #101216;
+  padding: 1.15rem 1.2rem 1.25rem;
+}
+
+.btc-3ds-amount {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.75rem;
+  color: var(--fog);
+}
+
+.btc-3ds-actions {
+  display: grid;
+  gap: 0.55rem;
 }
 
 .btc-login {
