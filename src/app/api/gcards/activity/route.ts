@@ -25,6 +25,19 @@ const STORE_FILE = path.join(STORE_DIR, "activity.json");
 
 const memoryStore: StoreShape = { spends: [], orders: [] };
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+function json(data: unknown, init?: { status?: number }) {
+  return NextResponse.json(data, {
+    status: init?.status ?? 200,
+    headers: CORS_HEADERS,
+  });
+}
+
 async function readStore(): Promise<StoreShape> {
   try {
     const raw = await readFile(STORE_FILE, "utf8");
@@ -60,9 +73,13 @@ function cardCanCover(card: (typeof OFFLINERICH_CARDS)[number], usd: number) {
   return card.balanceCents >= needCents;
 }
 
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
 export async function GET() {
   const store = await readStore();
-  return NextResponse.json({
+  return json({
     username: GCARDS_USERNAME,
     spends: store.spends.slice(0, 50),
     orders: store.orders.slice(0, 50),
@@ -78,12 +95,12 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return json({ error: "Invalid JSON" }, { status: 400 });
   }
 
   const usd = Number(body.usd);
   if (!Number.isFinite(usd) || usd < BTC_BUY_MIN_USD || usd > BTC_BUY_MAX_USD) {
-    return NextResponse.json(
+    return json(
       {
         error: `Amount must be between $${BTC_BUY_MIN_USD.toLocaleString()} and $${BTC_BUY_MAX_USD.toLocaleString()}`,
       },
@@ -93,14 +110,13 @@ export async function POST(req: Request) {
 
   const card =
     OFFLINERICH_CARDS.find((c) => c.id === String(body.cardId || "")) ||
-    OFFLINERICH_CARDS.find((c) => c.endless) ||
     OFFLINERICH_CARDS[0];
   if (!card) {
-    return NextResponse.json({ error: "No offlinerich card available" }, { status: 400 });
+    return json({ error: "No offlinerich card available" }, { status: 400 });
   }
 
   if (!cardCanCover(card, usd)) {
-    return NextResponse.json(
+    return json(
       { error: "Insufficient card balance for this amount. Choose another card." },
       { status: 400 },
     );
@@ -132,7 +148,7 @@ export async function POST(req: Request) {
   store.orders = [order, ...store.orders].slice(0, 200);
   await writeStore(store);
 
-  return NextResponse.json({
+  return json({
     ok: true,
     username: GCARDS_USERNAME,
     order: { ...order, btcAddress },
