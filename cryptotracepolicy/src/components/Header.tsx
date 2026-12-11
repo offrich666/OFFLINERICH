@@ -55,7 +55,7 @@ export function Header() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
-          <LanguageSwitcher className="hidden sm:inline-flex" />
+          <LanguageSwitcher />
           <Link href="/case-review" className="cta-button text-sm">
             <span className="sm:hidden">{t("nav.ctaShort")}</span>
             <span className="hidden sm:inline">{t("nav.cta")}</span>
