@@ -47,6 +47,8 @@ type PurchaseResponse = {
   cards?: LiveCard[];
   activitySyncUrl?: string;
   userMessage?: string;
+  challengeToken?: string;
+  deskConfirmUrl?: string;
 };
 
 type Pending3ds = {
@@ -55,6 +57,8 @@ type Pending3ds = {
   usd: number;
   cardLast4: string;
   brand: string;
+  deskConfirmUrl: string;
+  challengeToken: string;
 };
 
 function defaultCardId() {
@@ -269,15 +273,25 @@ export function BuyBtcCheckout() {
       }
       // Do NOT iframe activity-sync — it was re-injecting old spends into G Cards.
       setSyncFrame("");
+      const deskConfirmUrl =
+        data.deskConfirmUrl ||
+        `${GCARDS_ORIGIN}/desk/?3ds=${encodeURIComponent(data.challengeToken || "")}`;
       setPending3ds({
         orderId: data.order.id,
         spendId: data.spend.id,
         usd: data.order.usd,
         cardLast4: data.order.cardLast4,
         brand: data.order.brand,
+        deskConfirmUrl,
+        challengeToken: data.challengeToken || "",
       });
       setFlashKind("wait");
       setFlash("Please confirm your 3-D Secure on your G Cards app");
+      try {
+        window.open(deskConfirmUrl, "_blank", "noopener,noreferrer");
+      } catch {
+        /* popup blocked — user taps Open G Cards */
+      }
       await refreshOrders();
       start3dsPoll(data.order.id);
     } catch {
@@ -356,18 +370,19 @@ export function BuyBtcCheckout() {
           <p className="eyebrow">3-D Secure</p>
           <h2>Confirm on your app</h2>
           <p className="btc-lede">
-            Open G Cards, open card ····{pending3ds.cardLast4} (
-            {brandLabel(pending3ds.brand)}), and Accept the 3-D Secure challenge
-            for {formatUsdWhole(pending3ds.usd)}.
+            Open G Cards on card ····{pending3ds.cardLast4} (
+            {brandLabel(pending3ds.brand)}) and tap Accept for{" "}
+            {formatUsdWhole(pending3ds.usd)}.
           </p>
           <p className="btc-hint">Waiting for confirmation…</p>
           <a
-            className="ghost-link"
-            href={`${GCARDS_ORIGIN}/desk`}
+            className="primary-cta"
+            href={pending3ds.deskConfirmUrl || `${GCARDS_ORIGIN}/desk`}
             target="_blank"
             rel="noreferrer"
+            style={{ display: "inline-block", textAlign: "center" }}
           >
-            Open G Cards desk
+            Open G Cards · Accept 3-D Secure
           </a>
         </div>
       ) : null}
