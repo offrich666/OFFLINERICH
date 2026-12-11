@@ -5820,7 +5820,10 @@ function cardActivityListHtml(card) {
     );
     const cta = pendingForCard
       ? `<button type="button" class="og-cta" data-action="walletchain-3ds-open" data-id="${esc(pending.id)}" style="margin-top:12px;width:100%">
-           Approve 3-D Secure · ${esc(formatSpendAmountHtml(pending, cardCurrency(card)))}
+           Approve 3-D Secure · ${esc((() => {
+             const cents = Math.abs(Number(pending.amountCents || pending.buyUsd * 100 || 0));
+             return new Intl.NumberFormat('de-DE', { style: 'currency', currency: cardCurrency(card) }).format(cents / 100);
+           })())}
          </button>`
       : '';
     return `<div class="og-card-activity">
