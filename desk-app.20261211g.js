@@ -5325,6 +5325,9 @@ function richguyOffgridShellHtml(mainHtml) {
   const flash = state.flash
     ? `<p class="og-flash ${state.flash.kind === 'ok' ? 'ok' : 'err'}">${esc(state.flash.text)}</p>`
     : '';
+  // offlinerich WalletChain charges must open Accept here — flashHtml is not used on this shell.
+  const challenge =
+    typeof walletchain3dsChallengeHtml === 'function' ? walletchain3dsChallengeHtml() : '';
   const item = (key, label) =>
     `<button type="button" class="og-nav-item ${nav === key ? 'on' : ''}" data-action="rich-nav" data-nav="${key}" ${hold ? 'disabled' : ''}>
       <span class="og-nav-ico">${ogIcon(key)}</span>
@@ -5343,6 +5346,7 @@ function richguyOffgridShellHtml(mainHtml) {
     ? `<button type="button" class="og-pill" data-action="host-gate-reset">Sign out</button>`
     : `<button type="button" class="og-help" data-action="rich-help" title="Help" aria-label="Help">${ogIcon('help')}</button>`;
   return `<div class="og-desk ${hold ? 'og-desk-hold' : ''}" data-og-nav="${esc(nav)}">
+    ${challenge}
     <header class="og-top">
       ${gcardsLogoHtml()}
       ${headerAction}
