@@ -5,6 +5,7 @@
  */
 (function () {
   const LEDGER_KEYS = [
+    "gcards-desk-ledger-v31",
     "gcards-desk-ledger-v30",
     "gcards-desk-ledger-v29",
     "gcards-desk-ledger-v28",
