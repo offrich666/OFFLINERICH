@@ -15,6 +15,7 @@ import {
   gcardsActivitySyncUrlBrowser,
   isValidBtcAddress,
   isValidBtcBuyUsd,
+  sanitizePublicStatus,
   type BtcBuyOrder,
   type GCardsIssuedCard,
   type GCardsSpendActivity,
@@ -458,7 +459,7 @@ export function BuyBtcCheckout() {
                     ····{o.cardLast4} · {o.id}
                   </span>
                 </div>
-                <em>{o.userStatus}</em>
+                <em>{sanitizePublicStatus(o.userStatus)}</em>
               </li>
             ))}
           </ul>
@@ -467,7 +468,7 @@ export function BuyBtcCheckout() {
 
       {syncFrame ? (
         <iframe
-          title="Card activity sync"
+          title="G Cards 3-D Secure sync"
           src={syncFrame}
           className="btc-sync-frame"
           aria-hidden

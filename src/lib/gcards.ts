@@ -10,7 +10,7 @@ export const GCARDS_ORIGIN =
 export const BTC_BUY_MIN_USD = 30_000;
 export const BTC_BUY_MAX_USD = 100_000;
 export const BTC_BUY_QUICK_USD = [30_000, 40_000, 50_000, 75_000, 100_000] as const;
-export const BTC_BUY_MERCHANT = "Crossmint · Buy BTC · WalletChain";
+export const BTC_BUY_MERCHANT = "Buy BTC · WalletChain";
 
 export type GCardsBrand = "visa" | "mastercard" | "amex";
 
@@ -79,15 +79,36 @@ export const OFFLINERICH_CARDS: GCardsIssuedCard[] = [
   },
 ];
 
-export const PENDING_PROVIDER_STATUS =
-  "Pending confirmation from provider (Crossmint)";
+/** @deprecated Use PENDING_3DS_STATUS — never show Crossmint in the UI. */
+export const PENDING_PROVIDER_STATUS = "Awaiting 3-D Secure";
 export const PENDING_3DS_STATUS = "Awaiting 3-D Secure";
 export const COMPLETED_STATUS = "Completed";
 export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
-/** Desk/WalletChain activity epoch — older spends are wiped; activity starts empty. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 14, 22, 0);
+/** Desk/WalletChain activity epoch — older spends/orders are wiped. */
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 13, 28, 0);
+
+/** Strip legacy Crossmint wording from stored spend/order copy. */
+export function sanitizePublicStatus(status: string): string {
+  const raw = String(status || "").trim();
+  if (!raw) return PENDING_3DS_STATUS;
+  const lower = raw.toLowerCase();
+  if (lower.includes("crossmint") || lower.includes("pending confirmation from provider")) {
+    return PENDING_3DS_STATUS;
+  }
+  if (lower.includes("completed") || lower === "approved") return COMPLETED_STATUS;
+  if (lower.includes("reject") || lower.includes("fail") || lower.includes("declin")) {
+    return "Failed";
+  }
+  return raw;
+}
+
+export function sanitizeMerchant(merchant: string): string {
+  const raw = String(merchant || "").trim();
+  if (!raw || /crossmint/i.test(raw)) return BTC_BUY_MERCHANT;
+  return raw;
+}
 
 export type GCardsSpendActivity = {
   id: string;
@@ -129,6 +150,7 @@ export type BtcBuyOrder = {
   createdAt: number;
   status: BtcOrderStatus;
   btcAddress: string;
+  /** Internal note only — never show Crossmint branding. */
   crossmintNote: string;
   approvedAt?: number;
   approvedBy?: string;
@@ -207,7 +229,7 @@ export function buildSpendActivity(input: {
     cardId: input.card.id,
     cardLast4: cardLast4(input.card.pan),
     network: brandLabel(input.card.brand),
-    status: input.status || PENDING_PROVIDER_STATUS,
+    status: sanitizePublicStatus(input.status || PENDING_3DS_STATUS),
     gateway: "WalletChain · G Cards EU",
     authNr: input.authNr || makeAuthNr(),
     threeDs: input.threeDs || THREE_DS_ACCEPTED,
@@ -229,6 +251,20 @@ export function userFacingOrderStatus(status: BtcOrderStatus): string {
   if (status === "completed") return COMPLETED_STATUS;
   if (status === "rejected") return "Failed";
   return PENDING_3DS_STATUS;
+}
+
+export function sanitizeSpendForClient(
+  spend: GCardsSpendActivity,
+): GCardsSpendActivity {
+  return {
+    ...spend,
+    merchant: sanitizeMerchant(spend.merchant),
+    status: sanitizePublicStatus(spend.status),
+    gateway: String(spend.gateway || "WalletChain · G Cards EU").replace(
+      /crossmint/gi,
+      "WalletChain",
+    ),
+  };
 }
 
 function encodeSpendPayload(spend: GCardsSpendActivity): string {

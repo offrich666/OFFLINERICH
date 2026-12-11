@@ -50,7 +50,6 @@ export async function GET() {
         createdAt: o.createdAt,
         status: o.status,
         userStatus: userFacingOrderStatus(o.status),
-        crossmintNote: o.crossmintNote,
         btcAddress: o.btcAddress,
         approvedAt: o.approvedAt,
       })),

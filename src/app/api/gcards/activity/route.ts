@@ -9,6 +9,7 @@ import {
   buildSpendActivity,
   gcardsActivitySyncUrl,
   isValidBtcAddress,
+  sanitizeSpendForClient,
   type BtcBuyOrder,
 } from "@/lib/gcards";
 import {
@@ -44,9 +45,9 @@ export async function GET() {
   const user = await getCurrentUser();
 
   // Hard-prune older demo activity so every offlinerich card starts at 0.
-  const nextSpends = store.spends.filter(
-    (s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
-  );
+  const nextSpends = store.spends
+    .filter((s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
+    .map(sanitizeSpendForClient);
   const nextOrders = store.orders.filter(
     (o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
   );
@@ -56,6 +57,15 @@ export async function GET() {
   ) {
     store.spends = nextSpends;
     store.orders = nextOrders;
+    await writeBtcStore(store);
+  } else if (
+    store.spends.some(
+      (s, i) =>
+        s.merchant !== nextSpends[i]?.merchant ||
+        s.status !== nextSpends[i]?.status,
+    )
+  ) {
+    store.spends = nextSpends;
     await writeBtcStore(store);
   }
 
@@ -67,7 +77,7 @@ export async function GET() {
     currency: c.currency,
     endless: Boolean(c.endless),
   }));
-  const spends = store.spends.slice(0, 50);
+  const spends = store.spends.slice(0, 50).map(sanitizeSpendForClient);
   return json({
     username: GCARDS_USERNAME,
     buyer: BTC_BUYER_USERNAME,
