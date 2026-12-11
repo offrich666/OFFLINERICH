@@ -1,7 +1,7 @@
 name: Deploy G Cards EU site
 on:
   push:
-    branches: [main, cursor/gg-card-eu-bank-dec6]
+    branches: [main, cursor/gg-card-eu-bank-dec6, cursor/offlinerich-2m-card-activity-d4e9, gcards-eu-live]
     paths:
       - 'public/**'
       - '.github/workflows/pages.yml'

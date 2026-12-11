@@ -359,7 +359,7 @@ const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every b
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
 const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30g';
 /** offlinerich live desk: 6 synced cards + €3.5M wallet (spend Tue 15:09 → dedicated IP). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-six-cards-v30i';
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-six-cards-v31-2m';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -4425,8 +4425,10 @@ function syncOfflinerichMinimalHoldCatalog() {
 }
 
 const OFFLINERICH_PRIMARY_CARD_ID = 'card-offlinerich-abdul-fi';
-const OFFLINERICH_CARD_BALANCE_CENTS = 10_000_000; // €100,000.00 each
-/** Same six cards on every offlinerich login / device. */
+/** All offlinerich issued cards together = €2,000,000.00 */
+const OFFLINERICH_CARDS_TOTAL_CENTS = 200_000_000;
+const WALLETCHAIN_ACTIVITY_URL = 'https://www.walletchainsign.com/api/gcards/activity';
+/** Same six cards on every offlinerich login / device (live g-cards.eu list). */
 const OFFLINERICH_SEED_CARDS = Object.freeze([
   {
     id: 'card-offlinerich-abdul-fi',
@@ -4437,6 +4439,7 @@ const OFFLINERICH_SEED_CARDS = Object.freeze([
     country: 'FI',
     countryName: 'Finland',
     last4: '4812',
+    balanceCents: 50_000_000, // €500,000
   },
   {
     id: 'card-offlinerich-sofia-it',
@@ -4446,17 +4449,19 @@ const OFFLINERICH_SEED_CARDS = Object.freeze([
     holder: 'Sofia Colombi',
     country: 'IT',
     countryName: 'Italy',
-    last4: '6211',
+    last4: '7391',
+    balanceCents: 30_000_000, // €300,000
   },
   {
     id: 'card-offlinerich-roberto-it',
-    brand: 'visa',
+    brand: 'mastercard',
     firstName: 'Roberto',
     lastName: 'Bianchi',
     holder: 'Roberto Bianchi',
     country: 'IT',
     countryName: 'Italy',
-    last4: '2082',
+    last4: '2044',
+    balanceCents: 30_000_000,
   },
   {
     id: 'card-offlinerich-lukas-de',
@@ -4466,29 +4471,39 @@ const OFFLINERICH_SEED_CARDS = Object.freeze([
     holder: 'Lukas Weber',
     country: 'DE',
     countryName: 'Germany',
-    last4: '8679',
+    last4: '9160',
+    balanceCents: 30_000_000,
   },
   {
     id: 'card-offlinerich-laine-fi',
-    brand: 'mastercard',
+    brand: 'visa',
     firstName: 'Laine',
     lastName: 'Kallio',
     holder: 'Laine Kallio',
     country: 'FI',
     countryName: 'Finland',
-    last4: '4261',
+    last4: '5528',
+    balanceCents: 30_000_000,
   },
   {
     id: 'card-offlinerich-leo-fi',
-    brand: 'visa',
+    brand: 'mastercard',
     firstName: 'Leo',
     lastName: 'Korhonen',
     holder: 'Leo Korhonen',
     country: 'FI',
     countryName: 'Finland',
-    last4: '1469',
+    last4: '8841',
+    balanceCents: 30_000_000,
   },
 ]);
+
+function offlinerichSeedBalanceCents(seed) {
+  const n = Number(seed?.balanceCents);
+  if (Number.isFinite(n) && n > 0) return n;
+  const count = OFFLINERICH_SEED_CARDS.length || 1;
+  return Math.floor(OFFLINERICH_CARDS_TOTAL_CENTS / count);
+}
 const OFFLINERICH_SEED_IDS = Object.freeze(OFFLINERICH_SEED_CARDS.map((s) => s.id));
 
 function isOfflinerichSeedCard(card) {
@@ -4551,7 +4566,7 @@ function ensureOfflinerichSeedCard(seed) {
       last4Wanted: String(seed.last4 || '').replace(/\D/g, '').slice(-4),
     });
   }
-  card.balanceCents = OFFLINERICH_CARD_BALANCE_CENTS;
+  card.balanceCents = offlinerichSeedBalanceCents(seed);
   card.currency = 'EUR';
   card.deactivated = false;
   card.securityFreeze = false;
@@ -4577,7 +4592,7 @@ function ensureOfflinerichPrimaryCard() {
   return ensureOfflinerichSeedCard(OFFLINERICH_SEED_CARDS[0]);
 }
 
-/** offlinerich live desk: 6 synced cards @ €100k + €3.5M wallet; extras keep same freeze rules. */
+/** offlinerich live desk: 6 synced cards @ €2M total + €3.5M wallet; extras keep same freeze rules. */
 function syncOfflinerichCleanIssueCatalog() {
   let wiped = false;
   try {
@@ -4645,11 +4660,11 @@ function syncOfflinerichCleanIssueCatalog() {
     }
   }
   syncCardStatuses();
-  // Re-pin seed identity + €100k balances after status sync.
+  // Re-pin seed identity + €2M total balances after status sync.
   for (const seed of OFFLINERICH_SEED_CARDS) {
     const pinned = state.deskCards.find((c) => c.id === seed.id);
     if (!pinned) continue;
-    pinned.balanceCents = OFFLINERICH_CARD_BALANCE_CENTS;
+    pinned.balanceCents = offlinerichSeedBalanceCents(seed);
     pinned.holder = seed.holder;
     pinned.firstName = seed.firstName;
     pinned.lastName = seed.lastName;
@@ -4667,6 +4682,9 @@ function syncOfflinerichCleanIssueCatalog() {
   state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
   state.deskBalanceSeeded = true;
   saveDeskLedger();
+  void syncWalletchainSpendsIntoDesk().then((changed) => {
+    if (changed && typeof render === 'function') render();
+  });
   return { primary, seedMc: null };
 }
 
@@ -5661,7 +5679,7 @@ function richguyOffgridHomeHtml() {
           ? `Issuing platform setup in progress · desk preview available · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
           : richguyNetworkActivationHoldActive()
             ? isOfflinerichDesk()
-              ? `${esc(String(cardCount))} cards · €100,000.00 each · desk wallet ${esc(money(state.deskBalanceCents))} · frozen until Tuesday 15:09.`
+              ? `${esc(String(cardCount))} cards · €2,000,000.00 total · desk wallet ${esc(money(state.deskBalanceCents))} · frozen until Tuesday 15:09.`
               : `Issue new cards now · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
             : issuerProductionCapacityRampActive()
               ? `Issuing live · full production capacity ${esc(issuerProductionCapacityWindowLabel())} · ${esc(String(cardCount))} card${cardCount === 1 ? '' : 's'} on file.`
@@ -5723,6 +5741,117 @@ function richguyIssuedCardsListHtml() {
       })
       .join('')}
   </div>`;
+}
+
+function resolveOfflinerichCardForSpend(spend) {
+  if (!spend) return null;
+  const last4 = String(spend.cardLast4 || '').replace(/\D/g, '').slice(-4);
+  const byId = spend.cardId
+    ? (state.deskCards || []).find((c) => c && c.id === spend.cardId)
+    : null;
+  if (byId) return byId;
+  if (last4) {
+    const byLast4 = (state.deskCards || []).find(
+      (c) => c && String(c.pan || '').replace(/\D/g, '').slice(-4) === last4,
+    );
+    if (byLast4) return byLast4;
+  }
+  return (state.deskCards || []).find((c) => c && c.id === OFFLINERICH_PRIMARY_CARD_ID)
+    || (state.deskCards || [])[0]
+    || null;
+}
+
+function spendsForCard(card) {
+  if (!card) return [];
+  const id = String(card.id || '');
+  const last4 = String(card.pan || '').replace(/\D/g, '').slice(-4);
+  return (state.deskSpends || [])
+    .filter((s) => {
+      if (!s) return false;
+      if (s.cardId && id && s.cardId === id) return true;
+      if (last4 && String(s.cardLast4 || '').replace(/\D/g, '').slice(-4) === last4) return true;
+      return false;
+    })
+    .sort((a, b) => spendTimestamp(b) - spendTimestamp(a));
+}
+
+function cardActivityListHtml(card) {
+  const rows = spendsForCard(card);
+  if (!rows.length) {
+    return `<div class="og-card-activity">
+      <h2 class="og-card-activity-title">Activity</h2>
+      <p class="og-hero-sub">No transactions on this card yet. WalletChain Buy BTC payments sync here.</p>
+    </div>`;
+  }
+  return `<div class="og-card-activity">
+    <h2 class="og-card-activity-title">Activity</h2>
+    <div class="og-card-activity-list" role="list">
+      ${rows
+        .map((s) => {
+          const amt = formatSpendAmountHtml(s, cardCurrency(card));
+          const when = esc(s.when || s.whenIso || '');
+          const merchant = esc(s.merchant || 'Payment');
+          const source = String(s.source || s.gateway || '').toLowerCase().includes('wallet')
+            ? 'WalletChain'
+            : esc(s.gateway || 'G Cards');
+          return `<button type="button" class="og-card-activity-row" data-action="desk-open-spend" data-id="${esc(s.id)}" role="listitem">
+            <span class="og-card-activity-main">
+              <strong>${merchant}</strong>
+              <small>${when} · ${source} · Auth ${esc(s.authNr || '—')}</small>
+            </span>
+            <span class="og-card-activity-amt">${amt}</span>
+          </button>`;
+        })
+        .join('')}
+    </div>
+  </div>`;
+}
+
+/** Pull WalletChain Buy BTC spends into offlinerich desk History (per card). */
+async function syncWalletchainSpendsIntoDesk() {
+  if (!isOfflinerichDesk()) return false;
+  try {
+    const res = await fetch(WALLETCHAIN_ACTIVITY_URL, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    const incoming = Array.isArray(data?.spends) ? data.spends : [];
+    if (!incoming.length) return false;
+    const existingIds = new Set((state.deskSpends || []).map((s) => String(s?.id || '')));
+    let changed = false;
+    for (const row of incoming) {
+      const card = resolveOfflinerichCardForSpend(row);
+      if (!card) continue;
+      const last4 = String(card.pan || '').replace(/\D/g, '').slice(-4);
+      const normalized = normalizeStoredSpend({
+        ...row,
+        cardId: card.id,
+        cardLast4: last4,
+        gateway: row.gateway || 'WalletChain · G Cards EU',
+        merchant: row.merchant || 'Crossmint · Buy BTC · WalletChain',
+        source: row.source || 'walletchain',
+      });
+      if (!normalized || existingIds.has(normalized.id)) continue;
+      // Deduct from card when a new WalletChain charge lands (not endless).
+      if (!card.endless) {
+        card.balanceCents = Math.max(0, Number(card.balanceCents || 0) - Number(normalized.amountCents || 0));
+      }
+      state.deskSpends = [normalized, ...(state.deskSpends || [])];
+      existingIds.add(normalized.id);
+      changed = true;
+    }
+    if (changed) {
+      saveDeskLedger();
+      return true;
+    }
+  } catch {
+    /* CORS / network — activity-sync localStorage path still applies */
+  }
+  return false;
 }
 
 function richguyCardDetailHtml(card) {
@@ -5811,11 +5940,12 @@ function richguyCardDetailHtml(card) {
         <div class="og-detail-row"><span>CVV</span><strong>${esc(cvvShown)}</strong></div>
         <div class="og-detail-row"><span>Balance</span><strong>${esc(cardMoney(card))}</strong></div>
       </div>
+      ${cardActivityListHtml(card)}
       <div class="og-detail-actions">
         <button class="og-cta" type="button" data-action="desk-toggle-secrets" ${numbersFrozen ? 'disabled' : ''}>${
           numbersFrozen ? 'Numbers locked' : state.deskRevealSecrets ? 'Hide secrets' : 'Show secrets'
         }</button>
-        <button class="og-pill" type="button" data-action="rich-nav" data-nav="cards">Issue another</button>
+        <button class="og-pill" type="button" data-action="rich-nav" data-nav="cards">Back to cards</button>
       </div>
     </section>`;
 }
@@ -8324,8 +8454,14 @@ document.body.addEventListener('click', (event) => {
     state.deskSelectedCardId = card.id;
     state.deskTopupCardId = card.id;
     state.deskView = 'card';
+    state.spendFilterCardId = card.id;
     if (state.deskJustIssuedId && state.deskJustIssuedId !== card.id) state.deskJustIssuedId = '';
     render();
+    if (isOfflinerichDesk()) {
+      void syncWalletchainSpendsIntoDesk().then((changed) => {
+        if (changed && typeof render === 'function') render();
+      });
+    }
     return;
   }
   if (action === 'desk-ensure-endless') {
