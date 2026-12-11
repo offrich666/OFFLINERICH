@@ -2,16 +2,20 @@ import { NextResponse } from "next/server";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
+  BTC_BUY_MERCHANT,
   BTC_DELIVERY_USER_MESSAGE,
   BTC_WAITING_FUNDS_STATUS,
   COMPLETED_STATUS,
   GCARDS_ACTIVITY_FROM_MS,
   GCARDS_USERNAME,
+  OFFLINERICH_CARDS,
   THREE_DS_ACCEPTED,
   buildSpendActivity,
+  gcardsActivitySyncUrl,
   isValidBtcAddress,
   sanitizeSpendForClient,
   type BtcBuyOrder,
+  type GCardsSpendActivity,
 } from "@/lib/gcards";
 import {
   BTC_BUYER_USERNAME,
@@ -25,6 +29,7 @@ import {
   liveCardsFromStore,
   readBtcStore,
   writeBtcStore,
+  type BtcStoreShape,
 } from "@/lib/btcStore";
 
 export const runtime = "nodejs";
@@ -34,6 +39,73 @@ function json(data: unknown, init?: { status?: number }) {
     status: init?.status ?? 200,
     headers: BTC_CORS_HEADERS,
   });
+}
+
+function isWalletchainSpend(s: GCardsSpendActivity | null | undefined): boolean {
+  if (!s) return false;
+  return (
+    s.source === "walletchain" ||
+    String(s.id || "").startsWith("btc-buy-") ||
+    /wallet\s*chain|buy\s*btc/i.test(String(s.merchant || ""))
+  );
+}
+
+function isLegacyPending3ds(s: GCardsSpendActivity): boolean {
+  const threeDs = String(s.threeDs || "").toLowerCase();
+  const status = String(s.status || "");
+  return (
+    threeDs === "challenge_required" || /awaiting 3-?d/i.test(status)
+  );
+}
+
+/** Instant Buy BTC: finalize legacy pending rows and set balances = seed − spent. */
+function finalizeWalletchainLedger(store: BtcStoreShape): boolean {
+  let changed = false;
+  store.spends = store.spends.map((s) => {
+    if (!isWalletchainSpend(s)) return sanitizeSpendForClient(s);
+    if (!isLegacyPending3ds(s)) {
+      const clean = sanitizeSpendForClient(s);
+      if (clean.merchant !== s.merchant || clean.status !== s.status) changed = true;
+      return clean;
+    }
+    changed = true;
+    return sanitizeSpendForClient({
+      ...s,
+      threeDs: THREE_DS_ACCEPTED,
+      status: COMPLETED_STATUS,
+      merchant: BTC_BUY_MERCHANT,
+    });
+  });
+
+  for (const card of OFFLINERICH_CARDS) {
+    const last4 = card.pan.slice(-4);
+    const rows = store.spends
+      .filter(
+        (s) =>
+          isWalletchainSpend(s) &&
+          (s.cardId === card.id || String(s.cardLast4 || "") === last4),
+      )
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    const spent = rows.reduce(
+      (sum, s) => sum + Math.abs(Number(s.amountCents || 0)),
+      0,
+    );
+    const nextBal = Math.max(0, card.balanceCents - spent);
+    if (store.cardBalances[card.id] !== nextBal) {
+      store.cardBalances[card.id] = nextBal;
+      changed = true;
+    }
+    let remaining = nextBal;
+    for (const row of rows) {
+      const after = remaining;
+      remaining += Math.abs(Number(row.amountCents || 0));
+      if (row.balanceAfterCents !== after) {
+        row.balanceAfterCents = after;
+        changed = true;
+      }
+    }
+  }
+  return changed;
 }
 
 export async function OPTIONS() {
@@ -46,19 +118,49 @@ export async function GET() {
   const user = await getCurrentUser();
 
   const fromMs = GCARDS_ACTIVITY_FROM_MS;
+  const beforeSpends = store.spends.length;
+  const beforeOrders = store.orders.length;
+  // Drop every spend/order before the wipe epoch (fresh Activity for all devices).
+  store.spends = store.spends.filter((s) => Number(s.createdAt || 0) >= fromMs);
+  store.orders = store.orders.filter((o) => Number(o.createdAt || 0) >= fromMs);
+  let migrated =
+    store.spends.length !== beforeSpends ||
+    store.orders.length !== beforeOrders;
+
+  if (!store.spends.length) {
+    // Clean slate: every card back to seed balance.
+    for (const card of OFFLINERICH_CARDS) {
+      if (store.cardBalances[card.id] !== card.balanceCents) {
+        store.cardBalances[card.id] = card.balanceCents;
+        migrated = true;
+      }
+    }
+  } else if (finalizeWalletchainLedger(store)) {
+    migrated = true;
+  }
+
   const nextSpends = store.spends
-    .filter((s) => Number(s.createdAt || 0) >= fromMs)
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
     .map(sanitizeSpendForClient)
     .slice(0, 50);
 
   const nextOrders = store.orders
-    .filter((o) => Number(o.createdAt || 0) >= fromMs)
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
-    .slice(0, 100);
+    .slice(0, 100)
+    .map((o) => {
+      if (o.status !== "pending_provider") return o;
+      migrated = true;
+      return {
+        ...o,
+        status: "completed" as const,
+        approvedAt: o.approvedAt || o.createdAt,
+        approvedBy: o.approvedBy || "walletchain-instant",
+      };
+    });
 
   store.spends = nextSpends;
   store.orders = nextOrders;
+  // Persist wipe/migrate so every device + serverless instance converges.
   await writeBtcStore(store);
 
   const cards = liveCardsFromStore(store).map((c) => ({
@@ -197,6 +299,8 @@ export async function POST(req: Request) {
     order,
     spend,
     cards: liveCards,
+    // Silent plant into G Cards localStorage (no redirect / no top navigation).
+    activitySyncUrl: gcardsActivitySyncUrl(spend),
     userMessage: BTC_DELIVERY_USER_MESSAGE,
     userStatus: BTC_WAITING_FUNDS_STATUS,
     balanceBefore,
