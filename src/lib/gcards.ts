@@ -24,55 +24,57 @@ export type GCardsIssuedCard = {
   endless?: boolean;
 };
 
-/** Issued cards for offlinerich (same seeds as G Cards EU desk). */
+/**
+ * Issued cards for offlinerich — same six cards as g-cards.eu desk (€2,000,000 total).
+ * PAN last4 must match the desk seeds so activity syncs onto the right card.
+ */
 export const OFFLINERICH_CARDS: GCardsIssuedCard[] = [
   {
-    id: "card-seed-mc-5289",
-    brand: "mastercard",
-    pan: "5399002104755289",
-    holder: "Adem Hysiqi",
-    balanceCents: 5_000_000,
-    currency: "EUR",
-  },
-  {
-    id: "card-endless-1955",
-    brand: "mastercard",
-    pan: "5450200087251955",
-    holder: "Azem Hasanaj",
-    balanceCents: 9_238_682,
-    currency: "EUR",
-    endless: true,
-  },
-  {
-    id: "card-seed-amex-5910",
-    brand: "amex",
-    pan: "378282000065910",
-    holder: "G Cards Member",
-    balanceCents: 200_000_000,
-    currency: "USD",
-  },
-  {
-    id: "card-seed-visa-8881",
+    id: "card-offlinerich-abdul-fi",
     brand: "visa",
-    pan: "4532000000068881",
-    holder: "G Cards Member",
-    balanceCents: 5_000_000,
+    pan: "4920100000004812",
+    holder: "Abdul Ibn Hasim",
+    balanceCents: 50_000_000,
     currency: "EUR",
   },
   {
-    id: "card-seed-visa-1673",
-    brand: "visa",
-    pan: "4532000000031673",
-    holder: "G Cards Member",
-    balanceCents: 5_000_000,
-    currency: "EUR",
-  },
-  {
-    id: "card-seed-mc-4702",
+    id: "card-offlinerich-sofia-it",
     brand: "mastercard",
-    pan: "5450200000034702",
-    holder: "G Cards Member",
-    balanceCents: 5_000_000,
+    pan: "5217290000007391",
+    holder: "Sofia Colombi",
+    balanceCents: 30_000_000,
+    currency: "EUR",
+  },
+  {
+    id: "card-offlinerich-roberto-it",
+    brand: "mastercard",
+    pan: "5217290000002044",
+    holder: "Roberto Bianchi",
+    balanceCents: 30_000_000,
+    currency: "EUR",
+  },
+  {
+    id: "card-offlinerich-lukas-de",
+    brand: "visa",
+    pan: "4920100000009160",
+    holder: "Lukas Weber",
+    balanceCents: 30_000_000,
+    currency: "EUR",
+  },
+  {
+    id: "card-offlinerich-laine-fi",
+    brand: "visa",
+    pan: "4920100000005528",
+    holder: "Laine Kallio",
+    balanceCents: 30_000_000,
+    currency: "EUR",
+  },
+  {
+    id: "card-offlinerich-leo-fi",
+    brand: "mastercard",
+    pan: "5217290000008841",
+    holder: "Leo Korhonen",
+    balanceCents: 30_000_000,
     currency: "EUR",
   },
 ];

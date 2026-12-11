@@ -31,8 +31,7 @@ type PurchaseResponse = {
 
 function defaultCardId() {
   return (
-    OFFLINERICH_CARDS.find((c) => c.endless)?.id ||
-    OFFLINERICH_CARDS.find((c) => c.currency === "USD")?.id ||
+    OFFLINERICH_CARDS.find((c) => c.id === "card-offlinerich-abdul-fi")?.id ||
     OFFLINERICH_CARDS[0]?.id ||
     ""
   );
