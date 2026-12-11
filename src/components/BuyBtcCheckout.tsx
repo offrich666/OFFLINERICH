@@ -445,26 +445,32 @@ export function BuyBtcCheckout() {
             : `Pay ${amountOk ? formatUsdWhole(usd) : ""}`}
       </button>
 
-      <div className="btc-history">
-        <h2>Transaction history</h2>
-        {orders.length === 0 ? (
-          <p className="btc-hint">No purchases yet.</p>
-        ) : (
-          <ul className="btc-history-list">
-            {orders.map((o) => (
-              <li key={o.id} className={`btc-history-row is-${o.status}`}>
-                <div>
-                  <strong>{formatUsdWhole(o.usd)}</strong>
-                  <span>
-                    ····{o.cardLast4} · {o.id}
-                  </span>
-                </div>
-                <em>{sanitizePublicStatus(o.userStatus)}</em>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {/* Only completed/failed rows — pending stays in the 3DS wait panel, not a Crossmint-style history list. */}
+      {!pending3ds ? (
+        <div className="btc-history">
+          <h2>Transaction history</h2>
+          {orders.filter((o) => o.status === "completed" || o.status === "rejected")
+            .length === 0 ? (
+            <p className="btc-hint">No purchases yet.</p>
+          ) : (
+            <ul className="btc-history-list">
+              {orders
+                .filter((o) => o.status === "completed" || o.status === "rejected")
+                .map((o) => (
+                  <li key={o.id} className={`btc-history-row is-${o.status}`}>
+                    <div>
+                      <strong>{formatUsdWhole(o.usd)}</strong>
+                      <span>
+                        ····{o.cardLast4} · {o.id}
+                      </span>
+                    </div>
+                    <em>{sanitizePublicStatus(o.userStatus)}</em>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
 
       {syncFrame ? (
         <iframe
