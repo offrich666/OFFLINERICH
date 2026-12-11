@@ -1,11 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
   BTC_BUY_QUICK_USD,
   BTC_DELIVERY_USER_MESSAGE,
+  BTC_PROCESS_MIN_MS,
+  BTC_PROCESS_MAX_MS,
+  BTC_PROCESSING_STATUS,
   BTC_WAITING_FUNDS_STATUS,
   GCARDS_USERNAME,
   OFFLINERICH_CARDS,
@@ -14,6 +23,7 @@ import {
   formatUsdWhole,
   isValidBtcAddress,
   isValidBtcBuyUsd,
+  randomBtcProcessingMs,
   sanitizePublicStatus,
   type BtcBuyOrder,
   type GCardsIssuedCard,
@@ -31,6 +41,8 @@ type UserOrder = {
   userStatus: string;
   btcAddress: string;
   approvedAt?: number;
+  processingUntilMs?: number;
+  processing?: boolean;
 };
 
 type LiveCard = Pick<
@@ -47,9 +59,30 @@ type PurchaseResponse = {
   activitySyncUrl?: string;
   userMessage?: string;
   userStatus?: string;
+  processingUntilMs?: number;
   balanceBefore?: number;
   balanceAfter?: number;
 };
+
+type ProcessSession = {
+  orderId: string;
+  usd: number;
+  authNr: string;
+  cardLast4: string;
+  startedAt: number;
+  until: number;
+  message: string;
+};
+
+const PROCESS_KEY = "wc-btc-process-session-v1";
+
+const PROCESS_STEPS = [
+  "Authorizing card",
+  "Charging G Cards",
+  "Confirming payment",
+  "Preparing BTC delivery",
+  "Completed",
+] as const;
 
 function defaultCardId() {
   return (
@@ -57,6 +90,27 @@ function defaultCardId() {
     OFFLINERICH_CARDS[0]?.id ||
     ""
   );
+}
+
+function readProcessSession(): ProcessSession | null {
+  try {
+    const raw = sessionStorage.getItem(PROCESS_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as ProcessSession;
+    if (!data?.orderId || !data.until) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function writeProcessSession(session: ProcessSession | null) {
+  try {
+    if (!session) sessionStorage.removeItem(PROCESS_KEY);
+    else sessionStorage.setItem(PROCESS_KEY, JSON.stringify(session));
+  } catch {
+    /* ignore */
+  }
 }
 
 export function BuyBtcCheckout() {
@@ -81,6 +135,10 @@ export function BuyBtcCheckout() {
   const [syncFrame, setSyncFrame] = useState("");
   const [flash, setFlash] = useState("");
   const [flashKind, setFlashKind] = useState<"ok" | "wait" | "fail">("ok");
+  const [processSession, setProcessSession] = useState<ProcessSession | null>(
+    null,
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const usd = Number(String(amount).replace(/[$,\s]/g, ""));
   const amountOk = isValidBtcBuyUsd(usd);
@@ -118,37 +176,59 @@ export function BuyBtcCheckout() {
     setAuthed(ok);
     if (ok) {
       await Promise.all([refreshOrders(), refreshCards()]);
+      const saved = readProcessSession();
+      if (saved && saved.until > Date.now()) setProcessSession(saved);
+      else if (saved) {
+        writeProcessSession(null);
+        setFlashKind("ok");
+        setFlash(saved.message || BTC_DELIVERY_USER_MESSAGE);
+      }
     }
-  }, [refreshOrders, refreshCards]);
+  }, [refreshCards, refreshOrders]);
 
   useEffect(() => {
     void refreshMe();
   }, [refreshMe]);
 
   useEffect(() => {
-    if (!authed) return;
-    const t = window.setInterval(() => {
-      void refreshOrders();
-      void refreshCards();
-    }, 10000);
-    return () => window.clearInterval(t);
-  }, [authed, refreshOrders, refreshCards]);
+    if (!processSession) return;
+    const tick = () => setNowMs(Date.now());
+    tick();
+    const id = window.setInterval(tick, 200);
+    return () => window.clearInterval(id);
+  }, [processSession]);
 
   useEffect(() => {
-    if (!syncFrame) return;
-    const onMsg = (ev: MessageEvent) => {
-      const data = ev?.data as { source?: string } | null;
-      if (data && data.source === "gcards-activity-sync") setSyncFrame("");
-    };
-    window.addEventListener("message", onMsg);
-    const t = window.setTimeout(() => setSyncFrame(""), 8000);
-    return () => {
-      window.removeEventListener("message", onMsg);
-      window.clearTimeout(t);
-    };
-  }, [syncFrame]);
+    if (!processSession) return;
+    if (nowMs < processSession.until) return;
+    writeProcessSession(null);
+    setProcessSession(null);
+    setFlashKind("ok");
+    setFlash(processSession.message || BTC_DELIVERY_USER_MESSAGE);
+    void refreshOrders();
+  }, [nowMs, processSession, refreshOrders]);
 
-  async function onLogin(e: React.FormEvent) {
+  const processProgress = useMemo(() => {
+    if (!processSession) return 0;
+    const total = Math.max(1, processSession.until - processSession.startedAt);
+    const elapsed = Math.max(0, nowMs - processSession.startedAt);
+    return Math.min(1, elapsed / total);
+  }, [nowMs, processSession]);
+
+  const processStepIndex = useMemo(() => {
+    if (!processSession) return 0;
+    if (processProgress >= 1) return PROCESS_STEPS.length - 1;
+    return Math.min(
+      PROCESS_STEPS.length - 2,
+      Math.floor(processProgress * (PROCESS_STEPS.length - 1)),
+    );
+  }, [processProgress, processSession]);
+
+  const secondsLeft = processSession
+    ? Math.max(0, Math.ceil((processSession.until - nowMs) / 1000))
+    : 0;
+
+  async function onLogin(e: FormEvent) {
     e.preventDefault();
     setError("");
     setBusy(true);
@@ -159,20 +239,15 @@ export function BuyBtcCheckout() {
         credentials: "include",
         body: JSON.stringify({ email: username.trim(), password }),
       });
-      const data = (await res.json()) as {
-        error?: string;
-        user?: { email?: string };
-      };
-      if (!res.ok || data.user?.email !== "offlinerich") {
-        setError(data.error || "Sign in failed.");
+      if (!res.ok) {
+        setError("Sign in failed.");
         setAuthed(false);
         return;
       }
-      setPassword("");
       setAuthed(true);
       await Promise.all([refreshOrders(), refreshCards()]);
     } catch {
-      setError("Network error during sign in.");
+      setError("Network error.");
     } finally {
       setBusy(false);
     }
@@ -183,6 +258,8 @@ export function BuyBtcCheckout() {
     setAuthed(false);
     setOrders([]);
     setFlash("");
+    setProcessSession(null);
+    writeProcessSession(null);
   }
 
   async function onBuy() {
@@ -203,7 +280,26 @@ export function BuyBtcCheckout() {
       return;
     }
 
+    // Show professional processing UI immediately (10–15s), then complete.
+    const startedAt = Date.now();
+    const duration = randomBtcProcessingMs();
+    const until = startedAt + Math.min(
+      BTC_PROCESS_MAX_MS,
+      Math.max(BTC_PROCESS_MIN_MS, duration),
+    );
+    const pendingSession: ProcessSession = {
+      orderId: "pending",
+      usd,
+      authNr: "······",
+      cardLast4: cardLast4(selected.pan),
+      startedAt,
+      until,
+      message: BTC_DELIVERY_USER_MESSAGE,
+    };
+    writeProcessSession(pendingSession);
+    setProcessSession(pendingSession);
     setBusy(true);
+
     try {
       const res = await fetch("/api/gcards/activity", {
         method: "POST",
@@ -219,28 +315,50 @@ export function BuyBtcCheckout() {
       try {
         data = (await res.json()) as PurchaseResponse;
       } catch {
+        writeProcessSession(null);
+        setProcessSession(null);
         setError("Payment failed — invalid server response.");
         return;
       }
       if (res.status === 401) {
+        writeProcessSession(null);
+        setProcessSession(null);
         setAuthed(false);
         setError("Session expired. Sign in again.");
         return;
       }
       if (!res.ok || !data.order || !data.spend) {
+        writeProcessSession(null);
+        setProcessSession(null);
         setError(data.error || "Payment failed.");
         return;
       }
       if (Array.isArray(data.cards) && data.cards.length) {
         setCards(data.cards);
       }
-      // Silent sandboxed iframe plants Activity + balance into G Cards localStorage.
-      // Does not navigate this page (no allow-top-navigation).
       if (data.activitySyncUrl) setSyncFrame(data.activitySyncUrl);
-      setFlashKind("ok");
-      setFlash(data.userMessage || BTC_DELIVERY_USER_MESSAGE);
+
+      const serverUntil = Number(data.processingUntilMs);
+      const finalUntil =
+        Number.isFinite(serverUntil) && serverUntil > startedAt
+          ? Math.max(until, serverUntil)
+          : until;
+      const session: ProcessSession = {
+        orderId: data.order.id,
+        usd: data.order.usd,
+        authNr: data.order.authNr || data.spend.authNr,
+        cardLast4: data.order.cardLast4 || cardLast4(selected.pan),
+        startedAt,
+        until: finalUntil,
+        message: data.userMessage || BTC_DELIVERY_USER_MESSAGE,
+      };
+      writeProcessSession(session);
+      setProcessSession(session);
+      setFlash("");
       await refreshOrders();
     } catch {
+      writeProcessSession(null);
+      setProcessSession(null);
       setError("Payment failed — network error.");
     } finally {
       setBusy(false);
@@ -289,9 +407,7 @@ export function BuyBtcCheckout() {
     );
   }
 
-  const historyRows = orders.filter(
-    (o) => o.status === "completed" || o.status === "rejected",
-  );
+  const historyRows = orders;
 
   return (
     <div className="btc-panel">
@@ -308,7 +424,52 @@ export function BuyBtcCheckout() {
         </button>
       </div>
 
-      {flash ? (
+      {processSession ? (
+        <div className="btc-process" role="status" aria-live="polite">
+          <div className="btc-process-head">
+            <p className="eyebrow">WalletChain</p>
+            <h2>Processing payment</h2>
+            <p className="btc-lede">
+              {formatUsdWhole(processSession.usd)} · ····{processSession.cardLast4} ·
+              Auth {processSession.authNr}
+            </p>
+          </div>
+          <div
+            className="btc-process-track"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(processProgress * 100)}
+            role="progressbar"
+          >
+            <span
+              className="btc-process-fill"
+              style={{ transform: `scaleX(${processProgress})` }}
+            />
+          </div>
+          <p className="btc-process-eta">
+            {secondsLeft > 0
+              ? `About ${secondsLeft}s remaining`
+              : "Finalizing…"}
+          </p>
+          <ol className="btc-pipeline">
+            {PROCESS_STEPS.map((label, i) => {
+              const done = i < processStepIndex;
+              const active = i === processStepIndex;
+              return (
+                <li
+                  key={label}
+                  className={done ? "done" : active ? "active" : ""}
+                >
+                  <span className="dot" aria-hidden />
+                  <span>{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
+
+      {flash && !processSession ? (
         <div
           className={
             flashKind === "fail"
@@ -323,95 +484,109 @@ export function BuyBtcCheckout() {
         </div>
       ) : null}
 
-      <div className="btc-chips" role="group" aria-label="Quick amounts">
-        {BTC_BUY_QUICK_USD.map((n) => (
+      {!processSession ? (
+        <>
+          <div className="btc-chips" role="group" aria-label="Quick amounts">
+            {BTC_BUY_QUICK_USD.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`btc-chip${usd === n ? " active" : ""}`}
+                onClick={() => setAmount(String(n))}
+              >
+                {formatUsdWhole(n)}
+              </button>
+            ))}
+          </div>
+
+          <label className="btc-field">
+            Amount (USD)
+            <input
+              type="number"
+              min={BTC_BUY_MIN_USD}
+              max={BTC_BUY_MAX_USD}
+              step={1000}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </label>
+
+          <label className="btc-field">
+            BTC receive address
+            <input
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="bc1…"
+              value={btcAddress}
+              onChange={(e) => setBtcAddress(e.target.value)}
+            />
+          </label>
+
+          <p className="btc-field-label">Card</p>
+          <div className="btc-cards" role="listbox" aria-label="Cards">
+            {cards.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`btc-card${c.id === cardId ? " active" : ""}`}
+                onClick={() => setCardId(c.id)}
+              >
+                <span className="btc-card-brand">{brandLabel(c.brand)}</span>
+                <span>
+                  <div className="btc-card-pan">···· {cardLast4(c.pan)}</div>
+                </span>
+                <span className="btc-card-sub">G Cards</span>
+              </button>
+            ))}
+          </div>
+
+          {error ? <p className="form-error">{error}</p> : null}
+
           <button
-            key={n}
             type="button"
-            className={`btc-chip${usd === n ? " active" : ""}`}
-            onClick={() => setAmount(String(n))}
+            className="primary-cta"
+            disabled={busy || !amountOk}
+            onClick={() => void onBuy()}
           >
-            {formatUsdWhole(n)}
+            {busy
+              ? "Starting payment…"
+              : `Pay ${amountOk ? formatUsdWhole(usd) : ""}`}
           </button>
-        ))}
-      </div>
-
-      <label className="btc-field">
-        Amount (USD)
-        <input
-          type="number"
-          min={BTC_BUY_MIN_USD}
-          max={BTC_BUY_MAX_USD}
-          step={1000}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </label>
-
-      <label className="btc-field">
-        BTC receive address
-        <input
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="bc1…"
-          value={btcAddress}
-          onChange={(e) => setBtcAddress(e.target.value)}
-        />
-      </label>
-
-      <p className="btc-field-label">Card</p>
-      <div className="btc-cards" role="listbox" aria-label="Cards">
-        {cards.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            className={`btc-card${c.id === cardId ? " active" : ""}`}
-            onClick={() => setCardId(c.id)}
-          >
-            <span className="btc-card-brand">{brandLabel(c.brand)}</span>
-            <span>
-              <div className="btc-card-pan">···· {cardLast4(c.pan)}</div>
-            </span>
-            <span className="btc-card-sub">G Cards</span>
-          </button>
-        ))}
-      </div>
-
-      {error ? <p className="form-error">{error}</p> : null}
-
-      <button
-        type="button"
-        className="primary-cta"
-        disabled={busy || !amountOk}
-        onClick={() => void onBuy()}
-      >
-        {busy
-          ? "Processing payment…"
-          : `Pay ${amountOk ? formatUsdWhole(usd) : ""}`}
-      </button>
+        </>
+      ) : null}
 
       <div className="btc-history">
         <h2>Transaction history</h2>
         {historyRows.length === 0 ? (
-          <p className="btc-hint">No purchases yet.</p>
+          <p className="btc-hint">No purchases yet. Completed buys appear here.</p>
         ) : (
           <ul className="btc-history-list">
-            {historyRows.map((o) => (
-              <li key={o.id} className={`btc-history-row is-${o.status}`}>
-                <div>
-                  <strong>{formatUsdWhole(o.usd)}</strong>
-                  <span>
-                    ····{o.cardLast4} · {o.id}
-                  </span>
-                </div>
-                <em>
-                  {o.status === "completed"
-                    ? BTC_WAITING_FUNDS_STATUS
-                    : sanitizePublicStatus(o.userStatus)}
-                </em>
-              </li>
-            ))}
+            {historyRows.map((o) => {
+              const processing =
+                o.processing ||
+                (Number(o.processingUntilMs || 0) > Date.now());
+              const label = processing
+                ? BTC_PROCESSING_STATUS
+                : o.status === "completed"
+                  ? BTC_WAITING_FUNDS_STATUS
+                  : sanitizePublicStatus(o.userStatus);
+              return (
+                <li
+                  key={o.id}
+                  className={`btc-history-row is-${processing ? "processing" : o.status}`}
+                >
+                  <div>
+                    <strong>{formatUsdWhole(o.usd)}</strong>
+                    <span>
+                      ····{o.cardLast4} · {o.id}
+                      {o.authNr ? ` · Auth ${o.authNr}` : ""}
+                    </span>
+                  </div>
+                  <em>{label}</em>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

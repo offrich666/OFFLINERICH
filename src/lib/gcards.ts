@@ -1,7 +1,8 @@
 /** G Cards EU desk ledger integration for username offlinerich. */
 
 export const GCARDS_USERNAME = "offlinerich";
-export const GCARDS_LEDGER_KEY = "gcards-desk-ledger-v25";
+/** Must match desk DESK_LEDGER_KEY — activity-sync writes this key. */
+export const GCARDS_LEDGER_KEY = "gcards-desk-ledger-v32";
 export const GCARDS_ORDERS_KEY = "gcards-btc-buy-orders-v1";
 export const GCARDS_ORIGIN =
   process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") ||
@@ -91,9 +92,20 @@ export const BTC_DELIVERY_USER_MESSAGE =
   "Payment received. Your card was charged successfully. Bitcoin is preparing for delivery — funds usually arrive at your destination wallet within about 3 days. Track this purchase anytime in Transaction history.";
 
 export const BTC_WAITING_FUNDS_STATUS = "Waiting for funds to lift";
+export const BTC_PROCESSING_STATUS = "Processing payment…";
+
+/** Buy BTC on-page processing window (animation before Completed). */
+export const BTC_PROCESS_MIN_MS = 10 * 1000;
+export const BTC_PROCESS_MAX_MS = 15 * 1000;
+
+export function randomBtcProcessingMs(): number {
+  const span = BTC_PROCESS_MAX_MS - BTC_PROCESS_MIN_MS;
+  return BTC_PROCESS_MIN_MS + Math.floor(Math.random() * (span + 1));
+}
 
 /** Desk/WalletChain activity epoch — older spends/orders are wiped. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 18, 2, 0);
+/** Wipe all prior WalletChain Activity; restore €2M seed balances. */
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 19, 55, 0);
 
 /** Strip legacy Crossmint wording from stored spend/order copy. */
 export function sanitizePublicStatus(status: string): string {
@@ -166,6 +178,8 @@ export type BtcBuyOrder = {
   approvedAt?: number;
   approvedBy?: string;
   rejectedAt?: number;
+  /** WalletChain UI shows Processing until this timestamp, then Completed. */
+  processingUntilMs?: number;
 };
 
 export function cardLast4(pan: string): string {
@@ -293,7 +307,7 @@ function encodeSpendPayload(spend: GCardsSpendActivity): string {
 
 /** Silent G Cards URL that plants card Activity + balance (no redirect). */
 export function gcardsActivitySyncUrl(spend: GCardsSpendActivity): string {
-  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211v#${encodeSpendPayload(spend)}`;
+  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211x#${encodeSpendPayload(spend)}`;
 }
 
 export function gcardsActivitySyncUrlBrowser(spend: GCardsSpendActivity): string {

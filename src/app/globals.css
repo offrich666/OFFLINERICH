@@ -1553,6 +1553,60 @@ html.onramp-active .onramp-embed iframe {
   color: #e8a0a0;
 }
 
+.btc-history-row.is-processing em {
+  color: var(--gold);
+}
+
+.btc-process {
+  display: grid;
+  gap: 0.85rem;
+  border: 1px solid rgba(196, 164, 106, 0.35);
+  background:
+    radial-gradient(ellipse 80% 60% at 10% 0%, rgba(196, 164, 106, 0.14), transparent 55%),
+    rgba(10, 11, 13, 0.72);
+  padding: 1.1rem 1.15rem 1.2rem;
+}
+
+.btc-process-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.btc-process-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.btc-process-track {
+  position: relative;
+  height: 0.35rem;
+  overflow: hidden;
+  border: 1px solid rgba(196, 164, 106, 0.28);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.btc-process-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #9a7a45, #e4c48a, #9a7a45);
+  background-size: 200% 100%;
+  animation: btc-process-sheen 1.4s linear infinite;
+  transition: transform 0.2s linear;
+}
+
+.btc-process-eta {
+  margin: 0;
+  color: var(--mist);
+  font-size: 0.88rem;
+}
+
+@keyframes btc-process-sheen {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
 .btc-admin-actions {
   display: flex;
   flex-wrap: wrap;

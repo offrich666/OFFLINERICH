@@ -13,6 +13,7 @@ import {
   buildSpendActivity,
   gcardsActivitySyncUrl,
   isValidBtcAddress,
+  randomBtcProcessingMs,
   sanitizeSpendForClient,
   type BtcBuyOrder,
   type GCardsSpendActivity,
@@ -256,6 +257,7 @@ export async function POST(req: Request) {
   });
   spend.amountCents = amountCents;
 
+  const processingUntilMs = now + randomBtcProcessingMs();
   const order: BtcBuyOrder = {
     id: orderId,
     username: GCARDS_USERNAME,
@@ -272,6 +274,7 @@ export async function POST(req: Request) {
     crossmintNote: BTC_WAITING_FUNDS_STATUS,
     approvedAt: now,
     approvedBy: "walletchain-instant",
+    processingUntilMs,
   };
 
   store.cardBalances[card.id] = balanceAfter;
@@ -303,6 +306,7 @@ export async function POST(req: Request) {
     activitySyncUrl: gcardsActivitySyncUrl(spend),
     userMessage: BTC_DELIVERY_USER_MESSAGE,
     userStatus: BTC_WAITING_FUNDS_STATUS,
+    processingUntilMs,
     balanceBefore,
     balanceAfter,
   });
