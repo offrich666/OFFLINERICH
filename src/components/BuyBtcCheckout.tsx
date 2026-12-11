@@ -271,11 +271,13 @@ export function BuyBtcCheckout() {
       if (Array.isArray(data.cards) && data.cards.length) {
         setCards(data.cards);
       }
-      // Do NOT iframe activity-sync — it was re-injecting old spends into G Cards.
-      setSyncFrame("");
+      // Plant challenge on g-cards.eu via bridge (no Activity inject), then open desk.
+      const token = data.challengeToken || "";
       const deskConfirmUrl =
         data.deskConfirmUrl ||
-        `${GCARDS_ORIGIN}/desk/?3ds=${encodeURIComponent(data.challengeToken || "")}`;
+        `${GCARDS_ORIGIN}/3ds-bridge.html?3ds=${encodeURIComponent(token)}`;
+      const bridgeUrl = `${GCARDS_ORIGIN}/3ds-bridge.html?3ds=${encodeURIComponent(token)}`;
+      setSyncFrame(token ? bridgeUrl : "");
       setPending3ds({
         orderId: data.order.id,
         spendId: data.spend.id,
@@ -283,7 +285,7 @@ export function BuyBtcCheckout() {
         cardLast4: data.order.cardLast4,
         brand: data.order.brand,
         deskConfirmUrl,
-        challengeToken: data.challengeToken || "",
+        challengeToken: token,
       });
       setFlashKind("wait");
       setFlash("Please confirm your 3-D Secure on your G Cards app");

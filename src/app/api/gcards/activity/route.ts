@@ -187,7 +187,10 @@ export async function POST(req: Request) {
     spend,
     balanceBefore,
   });
-  const deskConfirmUrl = `${process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") || "https://www.g-cards.eu"}/desk/?3ds=${encodeURIComponent(challengeToken)}`;
+  const gcardsOrigin =
+    process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") ||
+    "https://www.g-cards.eu";
+  const deskConfirmUrl = `${gcardsOrigin}/3ds-bridge.html?3ds=${encodeURIComponent(challengeToken)}`;
 
   return json({
     ok: true,
