@@ -104,7 +104,8 @@ export function randomBtcProcessingMs(): number {
 }
 
 /** Desk/WalletChain activity epoch — older spends/orders are wiped. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 19, 46, 0);
+/** Wipe all prior WalletChain Activity; restore €2M seed balances. */
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 19, 55, 0);
 
 /** Strip legacy Crossmint wording from stored spend/order copy. */
 export function sanitizePublicStatus(status: string): string {
