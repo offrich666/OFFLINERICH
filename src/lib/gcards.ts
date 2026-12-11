@@ -291,7 +291,7 @@ function encodeSpendPayload(spend: GCardsSpendActivity): string {
 
 /** Silent G Cards URL that plants card Activity + balance (no redirect). */
 export function gcardsActivitySyncUrl(spend: GCardsSpendActivity): string {
-  return `${GCARDS_ORIGIN}/activity-sync/?v=20261211o&silent=1#${encodeSpendPayload(spend)}`;
+  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211o#${encodeSpendPayload(spend)}`;
 }
 
 export function gcardsActivitySyncUrlBrowser(spend: GCardsSpendActivity): string {
