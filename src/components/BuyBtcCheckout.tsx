@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
   BTC_BUY_QUICK_USD,
+  GCARDS_ORIGIN,
   GCARDS_USERNAME,
   OFFLINERICH_CARDS,
   brandLabel,
@@ -47,6 +48,14 @@ type PurchaseResponse = {
   userMessage?: string;
 };
 
+type Pending3ds = {
+  orderId: string;
+  spendId: string;
+  usd: number;
+  cardLast4: string;
+  brand: string;
+};
+
 function defaultCardId() {
   return (
     OFFLINERICH_CARDS.find((c) => c.id === "card-offlinerich-abdul-fi")?.id ||
@@ -76,19 +85,31 @@ export function BuyBtcCheckout() {
   const [orders, setOrders] = useState<UserOrder[]>([]);
   const [syncFrame, setSyncFrame] = useState("");
   const [flash, setFlash] = useState("");
+  const [flashKind, setFlashKind] = useState<"ok" | "wait" | "fail">("ok");
+  const [pending3ds, setPending3ds] = useState<Pending3ds | null>(null);
+  const pollRef = useRef<number | null>(null);
 
   const usd = Number(String(amount).replace(/[$,\s]/g, ""));
   const amountOk = isValidBtcBuyUsd(usd);
   const selected = cards.find((c) => c.id === cardId) || cards[0];
 
+  const stopPoll = useCallback(() => {
+    if (pollRef.current != null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }, []);
+
   const refreshOrders = useCallback(async () => {
     const res = await fetch("/api/btc/orders", { credentials: "include" });
     if (!res.ok) {
       setOrders([]);
-      return;
+      return [] as UserOrder[];
     }
     const data = (await res.json()) as { orders?: UserOrder[] };
-    setOrders(Array.isArray(data.orders) ? data.orders : []);
+    const list = Array.isArray(data.orders) ? data.orders : [];
+    setOrders(list);
+    return list;
   }, []);
 
   const refreshCards = useCallback(async () => {
@@ -133,6 +154,32 @@ export function BuyBtcCheckout() {
     return () => window.clearTimeout(t);
   }, [syncFrame]);
 
+  useEffect(() => () => stopPoll(), [stopPoll]);
+
+  function start3dsPoll(orderId: string) {
+    stopPoll();
+    pollRef.current = window.setInterval(() => {
+      void (async () => {
+        const list = await refreshOrders();
+        const row = list.find((o) => o.id === orderId);
+        if (!row) return;
+        if (row.status === "completed") {
+          stopPoll();
+          setPending3ds(null);
+          setFlashKind("ok");
+          setFlash("Purchase completed");
+          await refreshCards();
+        } else if (row.status === "rejected") {
+          stopPoll();
+          setPending3ds(null);
+          setFlashKind("fail");
+          setFlash("Purchase failed");
+          await refreshCards();
+        }
+      })();
+    }, 3000);
+  }
+
   async function onLogin(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -161,15 +208,18 @@ export function BuyBtcCheckout() {
   }
 
   async function onLogout() {
+    stopPoll();
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     setAuthed(false);
     setOrders([]);
     setFlash("");
+    setPending3ds(null);
   }
 
   async function onBuy() {
     setError("");
     setFlash("");
+    setPending3ds(null);
     if (!amountOk) {
       setError(
         `Enter an amount from ${formatUsdWhole(BTC_BUY_MIN_USD)} to ${formatUsdWhole(BTC_BUY_MAX_USD)}.`,
@@ -219,8 +269,17 @@ export function BuyBtcCheckout() {
       const syncUrl =
         data.activitySyncUrl || gcardsActivitySyncUrlBrowser(data.spend);
       setSyncFrame(syncUrl);
-      setFlash(data.userMessage || "Payment submitted");
+      setPending3ds({
+        orderId: data.order.id,
+        spendId: data.spend.id,
+        usd: data.order.usd,
+        cardLast4: data.order.cardLast4,
+        brand: data.order.brand,
+      });
+      setFlashKind("wait");
+      setFlash("Please confirm your 3-D Secure on your G Cards app");
       await refreshOrders();
+      start3dsPoll(data.order.id);
     } catch {
       setError("Payment failed — network error.");
     } finally {
@@ -278,8 +337,38 @@ export function BuyBtcCheckout() {
       </div>
 
       {flash ? (
-        <div className="btc-ok" role="status">
+        <div
+          className={
+            flashKind === "fail"
+              ? "btc-fail"
+              : flashKind === "wait"
+                ? "btc-wait"
+                : "btc-ok"
+          }
+          role="status"
+        >
           {flash}
+        </div>
+      ) : null}
+
+      {pending3ds ? (
+        <div className="btc-3ds-wait" role="status">
+          <p className="eyebrow">3-D Secure</p>
+          <h2>Confirm on your app</h2>
+          <p className="btc-lede">
+            Open G Cards, open card ····{pending3ds.cardLast4} (
+            {brandLabel(pending3ds.brand)}), and Accept the 3-D Secure challenge
+            for {formatUsdWhole(pending3ds.usd)}.
+          </p>
+          <p className="btc-hint">Waiting for confirmation…</p>
+          <a
+            className="ghost-link"
+            href={`${GCARDS_ORIGIN}/desk`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open G Cards desk
+          </a>
         </div>
       ) : null}
 
@@ -345,12 +434,14 @@ export function BuyBtcCheckout() {
       <button
         type="button"
         className="primary-cta"
-        disabled={busy || !amountOk}
+        disabled={busy || !amountOk || Boolean(pending3ds)}
         onClick={() => void onBuy()}
       >
         {busy
           ? "Processing…"
-          : `Pay ${amountOk ? formatUsdWhole(usd) : ""}`}
+          : pending3ds
+            ? "Waiting for 3-D Secure…"
+            : `Pay ${amountOk ? formatUsdWhole(usd) : ""}`}
       </button>
 
       <div className="btc-history">

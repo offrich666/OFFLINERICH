@@ -1351,12 +1351,34 @@ html.onramp-active .onramp-embed iframe {
   font-weight: 600;
 }
 
+.btc-fail {
+  border: 1px solid rgba(220, 80, 80, 0.45);
+  background: rgba(220, 80, 80, 0.1);
+  color: #f0a0a0;
+  padding: 0.8rem 0.95rem;
+  font-weight: 600;
+}
+
 .btc-wait {
   border: 1px solid rgba(210, 180, 140, 0.4);
   background: rgba(210, 180, 140, 0.08);
   color: var(--gold);
   padding: 0.8rem 0.95rem;
   line-height: 1.45;
+}
+
+.btc-3ds-wait {
+  display: grid;
+  gap: 0.55rem;
+  border: 1px solid rgba(210, 180, 140, 0.35);
+  background: rgba(10, 11, 13, 0.55);
+  padding: 1rem 1.05rem;
+}
+
+.btc-3ds-wait h2 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.25rem;
 }
 
 .btc-lede {

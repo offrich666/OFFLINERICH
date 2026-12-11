@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
+  GCARDS_ACTIVITY_FROM_MS,
   GCARDS_USERNAME,
   PENDING_3DS_STATUS,
   THREE_DS_REQUIRED,
@@ -49,14 +50,22 @@ export async function GET() {
     currency: c.currency,
     endless: Boolean(c.endless),
   }));
+  const spends = store.spends
+    .filter((s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
+    .slice(0, 50);
   return json({
     username: GCARDS_USERNAME,
     buyer: BTC_BUYER_USERNAME,
     authenticated: isBtcBuyerUser(user),
     cards,
-    spends: store.spends.slice(0, 50),
-    pending3ds: store.spends.filter((s) => s.threeDs === THREE_DS_REQUIRED),
-    orders: isBtcBuyerUser(user) ? store.orders.slice(0, 50) : [],
+    spends,
+    pending3ds: spends.filter((s) => s.threeDs === THREE_DS_REQUIRED),
+    activityFromMs: GCARDS_ACTIVITY_FROM_MS,
+    orders: isBtcBuyerUser(user)
+      ? store.orders
+          .filter((o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
+          .slice(0, 50)
+      : [],
   });
 }
 
@@ -160,7 +169,7 @@ export async function POST(req: Request) {
       currency: c.currency,
     })),
     activitySyncUrl: gcardsActivitySyncUrl(spend),
-    message: "Payment submitted",
-    userMessage: "Payment submitted",
+    message: "Confirm 3-D Secure on your G Cards app",
+    userMessage: "Please confirm your 3-D Secure on your G Cards app",
   });
 }
