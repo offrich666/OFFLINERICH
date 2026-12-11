@@ -11,7 +11,6 @@ import {
   OFFLINERICH_CARDS,
   brandLabel,
   cardLast4,
-  formatCardMoney,
   formatUsdWhole,
   isValidBtcAddress,
   isValidBtcBuyUsd,
@@ -374,9 +373,7 @@ export function BuyBtcCheckout() {
             <span>
               <div className="btc-card-pan">···· {cardLast4(c.pan)}</div>
             </span>
-            <span className="btc-card-sub">
-              {formatCardMoney(c.balanceCents, c.currency)}
-            </span>
+            <span className="btc-card-sub">G Cards</span>
           </button>
         ))}
       </div>
