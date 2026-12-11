@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import {
-  OFFLINERICH_CARDS,
+  COMPLETED_STATUS,
   PENDING_PROVIDER_STATUS,
+  THREE_DS_ACCEPTED,
   buildSpendActivity,
   gcardsActivitySyncUrl,
   userFacingOrderStatus,
@@ -9,6 +10,7 @@ import {
 import { isAdminAuthenticated } from "@/lib/admin";
 import {
   BTC_CORS_HEADERS,
+  liveCardsFromStore,
   readBtcStore,
   writeBtcStore,
 } from "@/lib/btcStore";
@@ -65,18 +67,19 @@ export async function POST(req: Request) {
     order.status = "completed";
     order.approvedAt = now;
     order.approvedBy = "admin";
-    order.crossmintNote =
-      "Completed. BTC delivery can take up to 3 business days.";
+    order.crossmintNote = COMPLETED_STATUS;
   }
 
   const card =
-    OFFLINERICH_CARDS.find((c) => c.id === order.cardId) || OFFLINERICH_CARDS[0];
+    liveCardsFromStore(store).find((c) => c.id === order.cardId) ||
+    liveCardsFromStore(store)[0];
   const spend = buildSpendActivity({
     orderId: order.id,
     usd: order.usd,
     card: card!,
-    status: action === "approve" ? "Completed" : "Rejected",
+    status: action === "approve" ? COMPLETED_STATUS : "Rejected",
     authNr: order.authNr,
+    threeDs: THREE_DS_ACCEPTED,
   });
   const prior = store.spends.find((s) => s.id === order.spendId);
   if (prior) {
@@ -84,6 +87,10 @@ export async function POST(req: Request) {
     spend.whenIso = prior.whenIso;
     spend.createdAt = prior.createdAt;
     spend.authNr = prior.authNr || spend.authNr;
+    spend.threeDs = prior.threeDs || spend.threeDs;
+    if (typeof prior.balanceAfterCents === "number") {
+      spend.balanceAfterCents = prior.balanceAfterCents;
+    }
   }
 
   store.spends = [spend, ...store.spends.filter((s) => s.id !== spend.id)].slice(

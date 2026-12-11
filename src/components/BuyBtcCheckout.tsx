@@ -16,6 +16,7 @@ import {
   isValidBtcAddress,
   isValidBtcBuyUsd,
   type BtcBuyOrder,
+  type GCardsIssuedCard,
   type GCardsSpendActivity,
 } from "@/lib/gcards";
 
@@ -33,11 +34,17 @@ type UserOrder = {
   approvedAt?: number;
 };
 
+type LiveCard = Pick<
+  GCardsIssuedCard,
+  "id" | "brand" | "pan" | "holder" | "balanceCents" | "currency"
+>;
+
 type PurchaseResponse = {
   ok?: boolean;
   error?: string;
   order?: BtcBuyOrder;
   spend?: GCardsSpendActivity;
+  cards?: LiveCard[];
   activitySyncUrl?: string;
   message?: string;
   userMessage?: string;
@@ -58,17 +65,17 @@ export function BuyBtcCheckout() {
   const [amount, setAmount] = useState(String(BTC_BUY_MIN_USD));
   const [cardId, setCardId] = useState(defaultCardId);
   const [btcAddress, setBtcAddress] = useState("");
+  const [cards, setCards] = useState<LiveCard[]>(OFFLINERICH_CARDS);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<UserOrder[]>([]);
-  const [lastSpend, setLastSpend] = useState<GCardsSpendActivity | null>(null);
-  const [syncUrl, setSyncUrl] = useState("");
   const [syncFrame, setSyncFrame] = useState("");
   const [flash, setFlash] = useState("");
+  const [threeDsOpen, setThreeDsOpen] = useState(false);
 
   const usd = Number(String(amount).replace(/[$,\s]/g, ""));
   const amountOk = isValidBtcBuyUsd(usd);
-  const selected = OFFLINERICH_CARDS.find((c) => c.id === cardId) || OFFLINERICH_CARDS[0];
+  const selected = cards.find((c) => c.id === cardId) || cards[0];
 
   const refreshOrders = useCallback(async () => {
     const res = await fetch("/api/btc/orders", { credentials: "include" });
@@ -80,6 +87,15 @@ export function BuyBtcCheckout() {
     setOrders(Array.isArray(data.orders) ? data.orders : []);
   }, []);
 
+  const refreshCards = useCallback(async () => {
+    const res = await fetch("/api/gcards/activity", { credentials: "include" });
+    if (!res.ok) return;
+    const data = (await res.json()) as { cards?: LiveCard[] };
+    if (Array.isArray(data.cards) && data.cards.length) {
+      setCards(data.cards);
+    }
+  }, []);
+
   const refreshMe = useCallback(async () => {
     const res = await fetch("/api/auth/me", { credentials: "include" });
     if (!res.ok) {
@@ -89,8 +105,10 @@ export function BuyBtcCheckout() {
     const data = (await res.json()) as { user?: { email?: string } };
     const ok = data.user?.email === "offlinerich";
     setAuthed(ok);
-    if (ok) await refreshOrders();
-  }, [refreshOrders]);
+    if (ok) {
+      await Promise.all([refreshOrders(), refreshCards()]);
+    }
+  }, [refreshOrders, refreshCards]);
 
   useEffect(() => {
     void refreshMe();
@@ -100,21 +118,16 @@ export function BuyBtcCheckout() {
     if (!authed) return;
     const t = window.setInterval(() => {
       void refreshOrders();
+      void refreshCards();
     }, 8000);
     return () => window.clearInterval(t);
-  }, [authed, refreshOrders]);
+  }, [authed, refreshOrders, refreshCards]);
 
   useEffect(() => {
     if (!syncFrame) return;
     const t = window.setTimeout(() => setSyncFrame(""), 8000);
     return () => window.clearTimeout(t);
   }, [syncFrame]);
-
-  function pushCardActivity(spend: GCardsSpendActivity, url?: string) {
-    const target = url || gcardsActivitySyncUrlBrowser(spend);
-    setSyncUrl(target);
-    setSyncFrame(target);
-  }
 
   async function onLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -135,7 +148,7 @@ export function BuyBtcCheckout() {
       }
       setPassword("");
       setAuthed(true);
-      await refreshOrders();
+      await Promise.all([refreshOrders(), refreshCards()]);
     } catch {
       setError("Network error during sign in.");
     } finally {
@@ -147,11 +160,11 @@ export function BuyBtcCheckout() {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     setAuthed(false);
     setOrders([]);
-    setLastSpend(null);
     setFlash("");
+    setThreeDsOpen(false);
   }
 
-  async function onBuy() {
+  function openThreeDs() {
     setError("");
     setFlash("");
     if (!amountOk) {
@@ -168,8 +181,13 @@ export function BuyBtcCheckout() {
       setError("Select a G Cards EU card.");
       return;
     }
+    setThreeDsOpen(true);
+  }
 
+  async function confirmThreeDs() {
+    if (!selected) return;
     setBusy(true);
+    setError("");
     try {
       const res = await fetch("/api/gcards/activity", {
         method: "POST",
@@ -179,6 +197,7 @@ export function BuyBtcCheckout() {
           usd,
           cardId: selected.id,
           btcAddress: btcAddress.trim(),
+          threeDsAccepted: true,
         }),
       });
       let data: PurchaseResponse = {};
@@ -190,6 +209,7 @@ export function BuyBtcCheckout() {
       }
       if (res.status === 401) {
         setAuthed(false);
+        setThreeDsOpen(false);
         setError("Session expired. Sign in again.");
         return;
       }
@@ -197,9 +217,14 @@ export function BuyBtcCheckout() {
         setError(data.error || "Payment failed.");
         return;
       }
-      setLastSpend(data.spend);
-      pushCardActivity(data.spend, data.activitySyncUrl);
-      setFlash(data.userMessage || PENDING_PROVIDER_STATUS);
+      if (Array.isArray(data.cards) && data.cards.length) {
+        setCards(data.cards);
+      }
+      const syncUrl =
+        data.activitySyncUrl || gcardsActivitySyncUrlBrowser(data.spend);
+      setSyncFrame(syncUrl);
+      setFlash(data.userMessage || "Completed");
+      setThreeDsOpen(false);
       await refreshOrders();
     } catch {
       setError("Payment failed — network error.");
@@ -218,8 +243,8 @@ export function BuyBtcCheckout() {
         <p className="eyebrow">WalletChain</p>
         <h2>Sign in to buy BTC</h2>
         <p className="btc-lede">
-          Only signed-in offlinerich can submit purchases. Admin approval marks
-          them completed.
+          Sign in as offlinerich to purchase. Confirm 3-D Secure on the card,
+          then track status in transaction history.
         </p>
         <form className="btc-login" onSubmit={(e) => void onLogin(e)}>
           <label className="btc-field">
@@ -262,7 +287,7 @@ export function BuyBtcCheckout() {
       </div>
 
       {flash ? (
-        <div className="btc-wait" role="status">
+        <div className="btc-ok" role="status">
           {flash}
         </div>
       ) : null}
@@ -306,7 +331,7 @@ export function BuyBtcCheckout() {
 
       <p className="btc-field-label">Pay with G Cards EU card</p>
       <div className="btc-cards" role="listbox" aria-label="Cards">
-        {OFFLINERICH_CARDS.map((c) => (
+        {cards.map((c) => (
           <button
             key={c.id}
             type="button"
@@ -331,15 +356,15 @@ export function BuyBtcCheckout() {
         type="button"
         className="primary-cta"
         disabled={busy || !amountOk}
-        onClick={() => void onBuy()}
+        onClick={openThreeDs}
       >
         {busy
           ? "Processing payment…"
           : `Pay ${amountOk ? formatUsdWhole(usd) : ""} · Buy BTC`}
       </button>
       <p className="btc-hint">
-        Payment posts to offlinerich card activity on G Cards EU. Status stays{" "}
-        <strong>{PENDING_PROVIDER_STATUS}</strong> until admin approval.
+        You will confirm 3-D Secure on the selected card. History stays{" "}
+        {PENDING_PROVIDER_STATUS} until admin approval on /btcadmin.
       </p>
 
       <div className="btc-history">
@@ -363,11 +388,42 @@ export function BuyBtcCheckout() {
         )}
       </div>
 
-      {lastSpend && syncUrl ? (
-        <a className="ghost-link btc-sync" href={syncUrl} target="_blank" rel="noreferrer">
-          Open card activity sync
-        </a>
+      {threeDsOpen && selected ? (
+        <div className="btc-3ds-backdrop" role="dialog" aria-modal="true" aria-labelledby="btc-3ds-title">
+          <div className="btc-3ds-modal">
+            <p className="eyebrow">3-D Secure</p>
+            <h2 id="btc-3ds-title">Confirm payment</h2>
+            <p className="btc-lede">
+              Bank challenge for {brandLabel(selected.brand)} ····
+              {cardLast4(selected.pan)} · {selected.holder}
+            </p>
+            <p className="btc-3ds-amount">{formatUsdWhole(usd)}</p>
+            <p className="btc-hint">
+              Merchant: Crossmint · Buy BTC · WalletChain
+            </p>
+            {error ? <p className="form-error">{error}</p> : null}
+            <div className="btc-3ds-actions">
+              <button
+                type="button"
+                className="primary-cta"
+                disabled={busy}
+                onClick={() => void confirmThreeDs()}
+              >
+                {busy ? "Confirming…" : "Accept / Confirm"}
+              </button>
+              <button
+                type="button"
+                className="ghost-link"
+                disabled={busy}
+                onClick={() => setThreeDsOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
+
       {syncFrame ? (
         <iframe
           title="G Cards activity sync"

@@ -3,8 +3,8 @@ import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
   GCARDS_USERNAME,
-  OFFLINERICH_CARDS,
   PENDING_PROVIDER_STATUS,
+  THREE_DS_ACCEPTED,
   buildSpendActivity,
   gcardsActivitySyncUrl,
   isValidBtcAddress,
@@ -18,6 +18,8 @@ import {
 } from "@/lib/auth";
 import {
   BTC_CORS_HEADERS,
+  getCardBalance,
+  liveCardsFromStore,
   readBtcStore,
   writeBtcStore,
 } from "@/lib/btcStore";
@@ -31,13 +33,6 @@ function json(data: unknown, init?: { status?: number }) {
   });
 }
 
-function cardCanCover(card: (typeof OFFLINERICH_CARDS)[number], usd: number) {
-  if (card.endless) return true;
-  const needCents = Math.round(usd * 100);
-  if (card.currency === "USD") return card.balanceCents >= needCents;
-  return card.balanceCents >= needCents;
-}
-
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: BTC_CORS_HEADERS });
 }
@@ -46,10 +41,20 @@ export async function GET() {
   await ensureOfflinerichBuyer();
   const store = await readBtcStore();
   const user = await getCurrentUser();
+  const cards = liveCardsFromStore(store).map((c) => ({
+    id: c.id,
+    brand: c.brand,
+    pan: c.pan,
+    holder: c.holder,
+    balanceCents: c.balanceCents,
+    currency: c.currency,
+    endless: Boolean(c.endless),
+  }));
   return json({
     username: GCARDS_USERNAME,
     buyer: BTC_BUYER_USERNAME,
     authenticated: isBtcBuyerUser(user),
+    cards,
     spends: store.spends.slice(0, 50),
     orders: isBtcBuyerUser(user) ? store.orders.slice(0, 50) : [],
   });
@@ -69,11 +74,19 @@ export async function POST(req: Request) {
     usd?: number;
     cardId?: string;
     btcAddress?: string;
+    threeDsAccepted?: boolean;
   };
   try {
     body = await req.json();
   } catch {
     return json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  if (!body.threeDsAccepted) {
+    return json(
+      { error: "Confirm 3-D Secure on the card before purchasing." },
+      { status: 400 },
+    );
   }
 
   const usd = Number(body.usd);
@@ -91,19 +104,26 @@ export async function POST(req: Request) {
     return json({ error: "Enter a valid Bitcoin address." }, { status: 400 });
   }
 
+  const store = await readBtcStore();
+  const cards = liveCardsFromStore(store);
   const card =
-    OFFLINERICH_CARDS.find((c) => c.id === String(body.cardId || "")) ||
-    OFFLINERICH_CARDS[0];
+    cards.find((c) => c.id === String(body.cardId || "")) || cards[0];
   if (!card) {
     return json({ error: "No offlinerich card available" }, { status: 400 });
   }
 
-  if (!cardCanCover(card, usd)) {
+  const amountCents = Math.round(usd * 100);
+  const balanceBefore = getCardBalance(store, card.id);
+  if (!card.endless && balanceBefore < amountCents) {
     return json(
       { error: "Insufficient card balance for this amount. Choose another card." },
       { status: 400 },
     );
   }
+
+  const balanceAfter = card.endless
+    ? balanceBefore
+    : Math.max(0, balanceBefore - amountCents);
 
   const orderId = `OR-BTC-${Date.now().toString(36).toUpperCase()}`;
   const spend = buildSpendActivity({
@@ -111,6 +131,8 @@ export async function POST(req: Request) {
     usd,
     card,
     status: PENDING_PROVIDER_STATUS,
+    threeDs: THREE_DS_ACCEPTED,
+    balanceAfterCents: balanceAfter,
   });
   const order: BtcBuyOrder = {
     id: orderId,
@@ -128,7 +150,7 @@ export async function POST(req: Request) {
     crossmintNote: PENDING_PROVIDER_STATUS,
   };
 
-  const store = await readBtcStore();
+  store.cardBalances[card.id] = balanceAfter;
   store.spends = [spend, ...store.spends.filter((s) => s.id !== spend.id)].slice(
     0,
     200,
@@ -144,8 +166,16 @@ export async function POST(req: Request) {
     username: GCARDS_USERNAME,
     order,
     spend,
+    cards: liveCardsFromStore(store).map((c) => ({
+      id: c.id,
+      brand: c.brand,
+      pan: c.pan,
+      holder: c.holder,
+      balanceCents: c.balanceCents,
+      currency: c.currency,
+    })),
     activitySyncUrl: gcardsActivitySyncUrl(spend),
-    message: "Purchase submitted",
-    userMessage: PENDING_PROVIDER_STATUS,
+    message: "Payment confirmed",
+    userMessage: "Completed",
   });
 }

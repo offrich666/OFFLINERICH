@@ -131,8 +131,9 @@ export function BtcAdminPanel() {
         <p className="eyebrow">BTC admin</p>
         <h2>Approve purchases</h2>
         <p className="btc-lede">
-          Only admin can mark orders completed. Users see{" "}
-          <strong>{PENDING_PROVIDER_STATUS}</strong> until then.
+          Approve offlinerich purchases. Users see{" "}
+          <strong>{PENDING_PROVIDER_STATUS}</strong> until you approve —
+          then history shows Completed.
         </p>
         <form className="btc-login" onSubmit={(e) => void onLogin(e)}>
           <label className="btc-field">

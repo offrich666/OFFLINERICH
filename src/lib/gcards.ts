@@ -81,6 +81,8 @@ export const OFFLINERICH_CARDS: GCardsIssuedCard[] = [
 
 export const PENDING_PROVIDER_STATUS =
   "Pending confirmation from provider (Crossmint)";
+export const COMPLETED_STATUS = "Completed";
+export const THREE_DS_ACCEPTED = "challenge_accepted";
 
 export type GCardsSpendActivity = {
   id: string;
@@ -103,6 +105,8 @@ export type GCardsSpendActivity = {
   buyUsd: number;
   createdAt: number;
   source: "walletchain";
+  /** Remaining card balance after this charge (cents). */
+  balanceAfterCents?: number;
 };
 
 export type BtcOrderStatus = "pending_provider" | "completed" | "rejected";
@@ -183,6 +187,8 @@ export function buildSpendActivity(input: {
   card: GCardsIssuedCard;
   status?: string;
   authNr?: string;
+  threeDs?: string;
+  balanceAfterCents?: number;
 }): GCardsSpendActivity {
   const now = new Date();
   const amountCents = Math.round(input.usd * 100);
@@ -199,7 +205,7 @@ export function buildSpendActivity(input: {
     status: input.status || PENDING_PROVIDER_STATUS,
     gateway: "WalletChain · G Cards EU",
     authNr: input.authNr || makeAuthNr(),
-    threeDs: "frictionless",
+    threeDs: input.threeDs || THREE_DS_ACCEPTED,
     paymentId: `pay_${input.orderId}`,
     orderNr: input.orderId,
     username: GCARDS_USERNAME,
@@ -207,11 +213,15 @@ export function buildSpendActivity(input: {
     buyUsd: input.usd,
     createdAt: now.getTime(),
     source: "walletchain",
+    balanceAfterCents:
+      typeof input.balanceAfterCents === "number"
+        ? input.balanceAfterCents
+        : undefined,
   };
 }
 
 export function userFacingOrderStatus(status: BtcOrderStatus): string {
-  if (status === "completed") return "Completed";
+  if (status === "completed") return COMPLETED_STATUS;
   if (status === "rejected") return "Rejected";
   return PENDING_PROVIDER_STATUS;
 }
