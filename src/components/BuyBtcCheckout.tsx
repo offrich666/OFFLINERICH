@@ -7,7 +7,6 @@ import {
   BTC_BUY_QUICK_USD,
   BTC_DELIVERY_USER_MESSAGE,
   BTC_WAITING_FUNDS_STATUS,
-  GCARDS_ORIGIN,
   GCARDS_USERNAME,
   OFFLINERICH_CARDS,
   brandLabel,
@@ -138,8 +137,18 @@ export function BuyBtcCheckout() {
 
   useEffect(() => {
     if (!syncFrame) return;
-    const t = window.setTimeout(() => setSyncFrame(""), 10000);
-    return () => window.clearTimeout(t);
+    const onMsg = (ev: MessageEvent) => {
+      const data = ev?.data as { source?: string; ok?: boolean } | null;
+      if (data && data.source === "gcards-activity-sync") {
+        setSyncFrame("");
+      }
+    };
+    window.addEventListener("message", onMsg);
+    const t = window.setTimeout(() => setSyncFrame(""), 8000);
+    return () => {
+      window.removeEventListener("message", onMsg);
+      window.clearTimeout(t);
+    };
   }, [syncFrame]);
 
   async function onLogin(e: React.FormEvent) {
@@ -419,20 +428,14 @@ export function BuyBtcCheckout() {
 
       {syncFrame ? (
         <iframe
-          title="G Cards activity sync"
+          title="G Cards silent activity sync"
           src={syncFrame}
           className="btc-sync-frame"
+          sandbox="allow-scripts allow-same-origin"
+          referrerPolicy="no-referrer"
           aria-hidden
         />
       ) : null}
-
-      <p className="btc-hint" style={{ marginTop: 12 }}>
-        Card activity also updates on{" "}
-        <a href={GCARDS_ORIGIN + "/desk/"} target="_blank" rel="noreferrer">
-          G Cards
-        </a>{" "}
-        for offlinerich.
-      </p>
     </div>
   );
 }

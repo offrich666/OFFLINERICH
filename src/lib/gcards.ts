@@ -289,9 +289,9 @@ function encodeSpendPayload(spend: GCardsSpendActivity): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** URL on g-cards.eu that only appends card activity (no buy UI). */
+/** Silent G Cards URL that plants card Activity + balance (no redirect). */
 export function gcardsActivitySyncUrl(spend: GCardsSpendActivity): string {
-  return `${GCARDS_ORIGIN}/activity-sync#${encodeSpendPayload(spend)}`;
+  return `${GCARDS_ORIGIN}/activity-sync/?silent=1#${encodeSpendPayload(spend)}`;
 }
 
 export function gcardsActivitySyncUrlBrowser(spend: GCardsSpendActivity): string {

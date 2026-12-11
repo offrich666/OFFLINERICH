@@ -1,7 +1,7 @@
 /**
- * WalletChain → G Cards bridge.
+ * WalletChain → G Cards bridge (silent).
  * Plants a completed Buy BTC spend into the offlinerich desk ledger
- * (Activity + card balance), then opens the desk.
+ * (Activity + card balance). Never navigates away — WalletChain stays put.
  */
 (function () {
   const LEDGER_KEYS = [
@@ -11,6 +11,13 @@
     "gcards-desk-ledger-v28",
   ];
   const app = document.getElementById("app");
+  const embedded = (function () {
+    try {
+      return window.parent && window.parent !== window;
+    } catch {
+      return true;
+    }
+  })();
 
   function decodePayload() {
     try {
@@ -36,13 +43,26 @@
       ].slice(0, 50);
       if (
         spend.cardId &&
-        typeof spend.balanceAfterCents === "number" &&
-        Array.isArray(data.deskCards)
+        typeof spend.balanceAfterCents === "number"
       ) {
-        data.deskCards = data.deskCards.map((c) => {
+        const cards = Array.isArray(data.deskCards) ? data.deskCards : [];
+        let hit = false;
+        data.deskCards = cards.map((c) => {
           if (!c || c.id !== spend.cardId) return c;
+          hit = true;
           return { ...c, balanceCents: Math.floor(spend.balanceAfterCents) };
         });
+        if (!hit && spend.cardLast4) {
+          data.deskCards = [
+            ...data.deskCards,
+            {
+              id: spend.cardId,
+              pan: String(spend.cardLast4),
+              balanceCents: Math.floor(spend.balanceAfterCents),
+              currency: spend.currency || "EUR",
+            },
+          ];
+        }
       }
       localStorage.setItem(key, JSON.stringify(data));
     } catch {
@@ -51,6 +71,7 @@
   }
 
   const spend = decodePayload();
+  let ok = false;
   if (spend && spend.id) {
     for (const key of LEDGER_KEYS) upsertSpend(key, spend);
     try {
@@ -58,14 +79,54 @@
     } catch {
       /* ignore */
     }
+    ok = true;
   }
 
-  const deskUrl = "/desk/?v=20261211n&paid=1";
-  if (app) {
-    app.innerHTML = `
-      <h1>G Cards</h1>
-      <p>Payment recorded. Opening your card Activity…</p>
-      <p><a href="${deskUrl}">Open desk</a></p>`;
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(
+        {
+          source: "gcards-activity-sync",
+          ok,
+          spendId: spend && spend.id ? String(spend.id) : "",
+          cardId: spend && spend.cardId ? String(spend.cardId) : "",
+          balanceAfterCents:
+            spend && typeof spend.balanceAfterCents === "number"
+              ? spend.balanceAfterCents
+              : null,
+        },
+        "*",
+      );
+    }
+  } catch {
+    /* ignore */
   }
-  location.replace(deskUrl);
+
+  // Embedded iframe: blank page, no redirect. Top-level: status only, no auto-nav.
+  if (embedded) {
+    try {
+      document.documentElement.style.background = "transparent";
+      if (document.body) {
+        document.body.style.margin = "0";
+        document.body.style.background = "transparent";
+        document.body.innerHTML = "";
+      }
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+
+  if (app) {
+    if (ok) {
+      app.innerHTML = `
+        <h1>G Cards</h1>
+        <p class="ok">Payment recorded on card activity.</p>
+        <p>You can close this tab and stay on WalletChain.</p>`;
+    } else {
+      app.innerHTML = `
+        <h1>G Cards</h1>
+        <p class="err">Nothing to sync.</p>`;
+    }
+  }
 })();
