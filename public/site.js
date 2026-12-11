@@ -34,6 +34,7 @@
       if (file === 'desk.html') return '/desk';
       if (file === 'company.html') return '/company';
       if (file === 'pay.html') return '/pay';
+      if (file === 'activity-sync.html') return '/activity-sync';
       if (file === 'integration.html') return '/integration';
       return '/' + file.replace(/^\.\//, '');
     }
@@ -44,6 +45,7 @@
     if (file === 'desk.html') return `${location.origin}/desk`;
     if (file === 'company.html') return `${location.origin}/company`;
     if (file === 'pay.html') return `${location.origin}/pay`;
+    if (file === 'activity-sync.html') return `${location.origin}/activity-sync`;
     if (file === 'integration.html') return `${location.origin}/integration`;
     return `${location.origin}/${file.replace(/^\.\//, '')}`;
   }
