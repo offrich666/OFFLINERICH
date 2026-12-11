@@ -409,11 +409,6 @@ export function BuyBtcCheckout() {
                   <span>
                     ····{o.cardLast4} · {o.id}
                   </span>
-                  {o.status === "completed" ? (
-                    <span className="btc-hint" style={{ display: "block" }}>
-                      {BTC_WAITING_FUNDS_STATUS}
-                    </span>
-                  ) : null}
                 </div>
                 <em>
                   {o.status === "completed"
