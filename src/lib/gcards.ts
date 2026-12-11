@@ -10,7 +10,7 @@ export const GCARDS_ORIGIN =
 export const BTC_BUY_MIN_USD = 30_000;
 export const BTC_BUY_MAX_USD = 100_000;
 export const BTC_BUY_QUICK_USD = [30_000, 40_000, 50_000, 75_000, 100_000] as const;
-export const BTC_BUY_MERCHANT = "Buy BTC · WalletChain";
+export const BTC_BUY_MERCHANT = "WalletChain";
 
 export type GCardsBrand = "visa" | "mastercard" | "amex";
 
@@ -106,7 +106,8 @@ export function sanitizePublicStatus(status: string): string {
   if (lower.includes("waiting for funds") || lower.includes("funds to lift")) {
     return BTC_WAITING_FUNDS_STATUS;
   }
-  if (lower.includes("completed") || lower === "approved") return BTC_WAITING_FUNDS_STATUS;
+  // Spend rows on G Cards stay "Completed"; WalletChain history uses userFacingOrderStatus.
+  if (lower.includes("completed") || lower === "approved") return COMPLETED_STATUS;
   if (lower.includes("reject") || lower.includes("fail") || lower.includes("declin")) {
     return "Failed";
   }
@@ -116,6 +117,7 @@ export function sanitizePublicStatus(status: string): string {
 export function sanitizeMerchant(merchant: string): string {
   const raw = String(merchant || "").trim();
   if (!raw || /crossmint/i.test(raw)) return BTC_BUY_MERCHANT;
+  if (/wallet\s*chain/i.test(raw) || /buy\s*btc/i.test(raw)) return BTC_BUY_MERCHANT;
   return raw;
 }
 
