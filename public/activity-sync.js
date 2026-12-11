@@ -5,10 +5,10 @@
  */
 (function () {
   const LEDGER_KEYS = [
-    "gcards-desk-ledger-v25",
-    "gcards-desk-ledger-v26",
-    "gcards-desk-ledger-v27",
     "gcards-desk-ledger-v28",
+    "gcards-desk-ledger-v27",
+    "gcards-desk-ledger-v26",
+    "gcards-desk-ledger-v25",
   ];
   const app = document.getElementById("app");
   const embedded = (function () {

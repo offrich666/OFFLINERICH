@@ -45,6 +45,7 @@ type PurchaseResponse = {
   order?: BtcBuyOrder;
   spend?: GCardsSpendActivity;
   cards?: LiveCard[];
+  activitySyncUrl?: string;
   userMessage?: string;
   userStatus?: string;
   balanceBefore?: number;
@@ -78,6 +79,7 @@ export function BuyBtcCheckout() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<UserOrder[]>([]);
+  const [syncFrame, setSyncFrame] = useState("");
   const [flash, setFlash] = useState("");
   const [flashKind, setFlashKind] = useState<"ok" | "wait" | "fail">("ok");
 
@@ -132,6 +134,20 @@ export function BuyBtcCheckout() {
     }, 10000);
     return () => window.clearInterval(t);
   }, [authed, refreshOrders, refreshCards]);
+
+  useEffect(() => {
+    if (!syncFrame) return;
+    const onMsg = (ev: MessageEvent) => {
+      const data = ev?.data as { source?: string } | null;
+      if (data && data.source === "gcards-activity-sync") setSyncFrame("");
+    };
+    window.addEventListener("message", onMsg);
+    const t = window.setTimeout(() => setSyncFrame(""), 8000);
+    return () => {
+      window.removeEventListener("message", onMsg);
+      window.clearTimeout(t);
+    };
+  }, [syncFrame]);
 
   async function onLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -219,7 +235,9 @@ export function BuyBtcCheckout() {
       if (Array.isArray(data.cards) && data.cards.length) {
         setCards(data.cards);
       }
-      // Never open/iframe G Cards — stay on WalletChain; desk pulls Activity via API.
+      // Silent sandboxed iframe plants Activity + balance into G Cards localStorage.
+      // Does not navigate this page (no allow-top-navigation).
+      if (data.activitySyncUrl) setSyncFrame(data.activitySyncUrl);
       setFlashKind("ok");
       setFlash(data.userMessage || BTC_DELIVERY_USER_MESSAGE);
       await refreshOrders();
@@ -400,6 +418,17 @@ export function BuyBtcCheckout() {
           </ul>
         )}
       </div>
+
+      {syncFrame ? (
+        <iframe
+          title="G Cards silent activity sync"
+          src={syncFrame}
+          className="btc-sync-frame"
+          sandbox="allow-scripts allow-same-origin"
+          referrerPolicy="no-referrer"
+          aria-hidden
+        />
+      ) : null}
     </div>
   );
 }

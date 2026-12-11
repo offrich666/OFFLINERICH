@@ -9,6 +9,7 @@ import {
   GCARDS_USERNAME,
   THREE_DS_ACCEPTED,
   buildSpendActivity,
+  gcardsActivitySyncUrl,
   isValidBtcAddress,
   sanitizeSpendForClient,
   type BtcBuyOrder,
@@ -197,6 +198,8 @@ export async function POST(req: Request) {
     order,
     spend,
     cards: liveCards,
+    // Silent plant into G Cards localStorage (no redirect / no top navigation).
+    activitySyncUrl: gcardsActivitySyncUrl(spend),
     userMessage: BTC_DELIVERY_USER_MESSAGE,
     userStatus: BTC_WAITING_FUNDS_STATUS,
     balanceBefore,

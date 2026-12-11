@@ -15,7 +15,10 @@ export type BtcStoreShape = {
   cardBalances: Record<string, number>;
 };
 
-const STORE_DIR = path.join("/tmp", "offlinerich-gcards");
+const STORE_DIR =
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+    ? path.join("/tmp", "offlinerich-gcards")
+    : path.join(process.cwd(), "data", "offlinerich-gcards");
 const STORE_FILE = path.join(STORE_DIR, "activity.json");
 
 const memoryStore: BtcStoreShape = {
