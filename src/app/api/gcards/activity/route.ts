@@ -12,6 +12,7 @@ import {
   sanitizeSpendForClient,
   type BtcBuyOrder,
 } from "@/lib/gcards";
+import { signBtc3dsChallenge } from "@/lib/btcChallenge";
 import {
   BTC_BUYER_USERNAME,
   ensureOfflinerichBuyer,
@@ -181,11 +182,20 @@ export async function POST(req: Request) {
   );
   await writeBtcStore(store);
 
+  const challengeToken = signBtc3dsChallenge({
+    order,
+    spend,
+    balanceBefore,
+  });
+  const deskConfirmUrl = `${process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") || "https://www.g-cards.eu"}/desk/?3ds=${encodeURIComponent(challengeToken)}`;
+
   return json({
     ok: true,
     username: GCARDS_USERNAME,
     order,
     spend,
+    challengeToken,
+    deskConfirmUrl,
     cards: liveCardsFromStore(store).map((c) => ({
       id: c.id,
       brand: c.brand,
