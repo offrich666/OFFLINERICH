@@ -21,6 +21,9 @@ export default function Home() {
           <Link href="/auth" className="ghost-link">
             Account
           </Link>
+          <Link href="/buy-btc" className="ghost-link">
+            Buy BTC
+          </Link>
           <Link href="/checkout" className="top-cta">
             Pay
           </Link>
@@ -35,6 +38,9 @@ export default function Home() {
         <div className="cta-row">
           <Link href="/checkout" className="primary-cta">
             Buy crypto
+          </Link>
+          <Link href="/buy-btc" className="secondary-cta">
+            Buy BTC $30k–$100k
           </Link>
           <Link href="/auth" className="secondary-cta">
             Create account

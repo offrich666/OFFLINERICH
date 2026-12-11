@@ -1229,4 +1229,204 @@ html.onramp-active .onramp-embed iframe {
     width: 100%;
   }
 }
+
+/* —— Buy BTC (WalletChain) —— */
+.btc-buy-page .checkout-panel {
+  max-width: 34rem;
+}
+
+.btc-panel {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.btc-panel h2 {
+  margin: 0;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.45rem;
+}
+
+.btc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  color: var(--mist);
+  font-size: 0.9rem;
+}
+
+.btc-meta strong {
+  color: var(--fog);
+  font-weight: 600;
+}
+
+.btc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.btc-chip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--mist);
+  padding: 0.45rem 0.7rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.btc-chip.active,
+.btc-chip:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.btc-field {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--mist);
+  font-size: 0.9rem;
+}
+
+.btc-field input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: rgba(10, 11, 13, 0.65);
+  color: var(--fog);
+  padding: 0.75rem 0.85rem;
+  font: inherit;
+}
+
+.btc-field-label {
+  margin: 0;
+  color: var(--mist);
+  font-size: 0.9rem;
+}
+
+.btc-cards {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.btc-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.7rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: rgba(10, 11, 13, 0.45);
+  color: inherit;
+  padding: 0.75rem 0.85rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.btc-card.active {
+  border-color: var(--gold);
+}
+
+.btc-card-brand {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.btc-card-pan {
+  font-family: ui-monospace, monospace;
+  font-size: 0.95rem;
+}
+
+.btc-card-sub {
+  color: var(--mist);
+  font-size: 0.82rem;
+}
+
+.btc-ok {
+  border: 1px solid rgba(62, 207, 142, 0.45);
+  background: rgba(62, 207, 142, 0.1);
+  color: #3ecf8e;
+  padding: 0.8rem 0.95rem;
+  font-weight: 600;
+}
+
+.btc-wait {
+  border: 1px solid rgba(210, 180, 140, 0.4);
+  background: rgba(210, 180, 140, 0.08);
+  color: var(--gold);
+  padding: 0.8rem 0.95rem;
+  line-height: 1.45;
+}
+
+.btc-lede {
+  margin: 0;
+  color: var(--mist);
+  line-height: 1.5;
+}
+
+.btc-lede code,
+.btc-wait code,
+.btc-hint code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.86em;
+  color: var(--fog);
+}
+
+.btc-hint {
+  margin: 0;
+  color: var(--mist);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.btc-sync {
+  display: inline-block;
+  margin-top: 0.25rem;
+}
+
+.btc-pipeline {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.btc-pipeline li {
+  display: grid;
+  grid-template-columns: 1.2rem 1fr;
+  gap: 0.55rem;
+  align-items: start;
+  color: var(--mist);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.btc-pipeline li.done {
+  color: #3ecf8e;
+}
+
+.btc-pipeline li.active {
+  color: var(--fog);
+}
+
+.btc-pipeline .dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+
+.btc-pipeline li.done .dot,
+.btc-pipeline li.active .dot {
+  background: currentColor;
+}
+
+.btc-panel .primary-cta {
+  width: 100%;
+  margin-top: 0.35rem;
+}
+
 /* deploy-bump 1793292293 */
