@@ -2,17 +2,17 @@ import { NextResponse } from "next/server";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
+  BTC_DELIVERY_USER_MESSAGE,
+  BTC_WAITING_FUNDS_STATUS,
+  COMPLETED_STATUS,
   GCARDS_ACTIVITY_FROM_MS,
   GCARDS_USERNAME,
-  PENDING_3DS_STATUS,
-  THREE_DS_REQUIRED,
+  THREE_DS_ACCEPTED,
   buildSpendActivity,
-  gcardsActivitySyncUrl,
   isValidBtcAddress,
   sanitizeSpendForClient,
   type BtcBuyOrder,
 } from "@/lib/gcards";
-import { signBtc3dsChallenge } from "@/lib/btcChallenge";
 import {
   BTC_BUYER_USERNAME,
   ensureOfflinerichBuyer,
@@ -45,34 +45,21 @@ export async function GET() {
   const store = await readBtcStore();
   const user = await getCurrentUser();
 
-  // Keep only the newest pending 3DS challenge — Activity history stays empty.
-  const pendingOnly = store.spends
-    .filter((s) => s.threeDs === THREE_DS_REQUIRED)
-    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-  const newestPending = pendingOnly[0] ? [sanitizeSpendForClient(pendingOnly[0])] : [];
-  const nextSpends = newestPending;
-  const nextOrders = store.orders.filter((o) => {
-    if (!newestPending.length) return false;
-    const p = newestPending[0];
-    return o.spendId === p.id || o.id === p.orderNr || o.status === "pending_provider";
-  }).slice(0, 1);
-  if (
-    nextSpends.length !== store.spends.length ||
-    nextOrders.length !== store.orders.length
-  ) {
-    store.spends = nextSpends;
-    store.orders = nextOrders;
-    await writeBtcStore(store);
-  } else if (
-    store.spends.some(
-      (s, i) =>
-        s.merchant !== nextSpends[i]?.merchant ||
-        s.status !== nextSpends[i]?.status,
-    )
-  ) {
-    store.spends = nextSpends;
-    await writeBtcStore(store);
-  }
+  const fromMs = GCARDS_ACTIVITY_FROM_MS;
+  const nextSpends = store.spends
+    .filter((s) => Number(s.createdAt || 0) >= fromMs)
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+    .map(sanitizeSpendForClient)
+    .slice(0, 50);
+
+  const nextOrders = store.orders
+    .filter((o) => Number(o.createdAt || 0) >= fromMs)
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+    .slice(0, 100);
+
+  store.spends = nextSpends;
+  store.orders = nextOrders;
+  await writeBtcStore(store);
 
   const cards = liveCardsFromStore(store).map((c) => ({
     id: c.id,
@@ -82,16 +69,16 @@ export async function GET() {
     currency: c.currency,
     endless: Boolean(c.endless),
   }));
-  const spends = store.spends.slice(0, 50).map(sanitizeSpendForClient);
+
   return json({
     username: GCARDS_USERNAME,
     buyer: BTC_BUYER_USERNAME,
     authenticated: isBtcBuyerUser(user),
     cards,
-    spends,
-    pending3ds: spends.filter((s) => s.threeDs === THREE_DS_REQUIRED),
+    spends: nextSpends,
+    pending3ds: [],
     activityFromMs: GCARDS_ACTIVITY_FROM_MS,
-    orders: isBtcBuyerUser(user) ? store.orders.slice(0, 50) : [],
+    orders: isBtcBuyerUser(user) ? nextOrders.slice(0, 50) : [],
   });
 }
 
@@ -143,19 +130,30 @@ export async function POST(req: Request) {
   const balanceBefore = getCardBalance(store, card.id);
   if (!card.endless && balanceBefore < amountCents) {
     return json(
-      { error: "Insufficient card balance for this amount. Choose another card." },
+      {
+        error:
+          "Insufficient card balance for this amount. Choose another card.",
+      },
       { status: 400 },
     );
   }
 
+  const balanceAfter = card.endless
+    ? balanceBefore
+    : Math.max(0, balanceBefore - amountCents);
+
   const orderId = `OR-BTC-${Date.now().toString(36).toUpperCase()}`;
+  const now = Date.now();
   const spend = buildSpendActivity({
     orderId,
     usd,
     card,
-    status: PENDING_3DS_STATUS,
-    threeDs: THREE_DS_REQUIRED,
+    status: COMPLETED_STATUS,
+    threeDs: THREE_DS_ACCEPTED,
+    balanceAfterCents: balanceAfter,
   });
+  spend.amountCents = amountCents;
+
   const order: BtcBuyOrder = {
     id: orderId,
     username: GCARDS_USERNAME,
@@ -166,12 +164,15 @@ export async function POST(req: Request) {
     brand: card.brand,
     spendId: spend.id,
     authNr: spend.authNr,
-    createdAt: Date.now(),
-    status: "pending_provider",
+    createdAt: now,
+    status: "completed",
     btcAddress,
-    crossmintNote: PENDING_3DS_STATUS,
+    crossmintNote: BTC_WAITING_FUNDS_STATUS,
+    approvedAt: now,
+    approvedBy: "walletchain-instant",
   };
 
+  store.cardBalances[card.id] = balanceAfter;
   store.spends = [spend, ...store.spends.filter((s) => s.id !== spend.id)].slice(
     0,
     200,
@@ -182,29 +183,23 @@ export async function POST(req: Request) {
   );
   await writeBtcStore(store);
 
-  const challengeToken = signBtc3dsChallenge({
-    order,
-    spend,
-    balanceBefore,
-  });
-  const deskConfirmUrl = `${process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") || "https://www.g-cards.eu"}/desk/?3ds=${encodeURIComponent(challengeToken)}`;
+  const liveCards = liveCardsFromStore(store).map((c) => ({
+    id: c.id,
+    brand: c.brand,
+    pan: c.pan,
+    balanceCents: c.balanceCents,
+    currency: c.currency,
+  }));
 
   return json({
     ok: true,
     username: GCARDS_USERNAME,
     order,
     spend,
-    challengeToken,
-    deskConfirmUrl,
-    cards: liveCardsFromStore(store).map((c) => ({
-      id: c.id,
-      brand: c.brand,
-      pan: c.pan,
-      balanceCents: c.balanceCents,
-      currency: c.currency,
-    })),
-    activitySyncUrl: gcardsActivitySyncUrl(spend),
-    message: "Confirm 3-D Secure on your G Cards app",
-    userMessage: "Please confirm your 3-D Secure on your G Cards app",
+    cards: liveCards,
+    userMessage: BTC_DELIVERY_USER_MESSAGE,
+    userStatus: BTC_WAITING_FUNDS_STATUS,
+    balanceBefore,
+    balanceAfter,
   });
 }

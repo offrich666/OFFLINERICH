@@ -86,7 +86,13 @@ export const COMPLETED_STATUS = "Completed";
 export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
-/** Desk/WalletChain activity epoch — older spends/orders are wiped (newest pending 3DS kept). */
+/** Professional copy after a successful Buy BTC charge (no 3-D Secure step). */
+export const BTC_DELIVERY_USER_MESSAGE =
+  "Payment received. Your card was charged successfully. Bitcoin is preparing for delivery — funds usually arrive at your destination wallet within about 3 days. Track this purchase anytime in Transaction history.";
+
+export const BTC_WAITING_FUNDS_STATUS = "Waiting for funds to lift";
+
+/** Desk/WalletChain activity epoch — older spends/orders are wiped. */
 export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 14, 10, 0);
 
 /** Strip legacy Crossmint wording from stored spend/order copy. */
@@ -95,9 +101,12 @@ export function sanitizePublicStatus(status: string): string {
   if (!raw) return PENDING_3DS_STATUS;
   const lower = raw.toLowerCase();
   if (lower.includes("crossmint") || lower.includes("pending confirmation from provider")) {
-    return PENDING_3DS_STATUS;
+    return BTC_WAITING_FUNDS_STATUS;
   }
-  if (lower.includes("completed") || lower === "approved") return COMPLETED_STATUS;
+  if (lower.includes("waiting for funds") || lower.includes("funds to lift")) {
+    return BTC_WAITING_FUNDS_STATUS;
+  }
+  if (lower.includes("completed") || lower === "approved") return BTC_WAITING_FUNDS_STATUS;
   if (lower.includes("reject") || lower.includes("fail") || lower.includes("declin")) {
     return "Failed";
   }
@@ -248,9 +257,9 @@ export function buildSpendActivity(input: {
 }
 
 export function userFacingOrderStatus(status: BtcOrderStatus): string {
-  if (status === "completed") return COMPLETED_STATUS;
+  if (status === "completed") return BTC_WAITING_FUNDS_STATUS;
   if (status === "rejected") return "Failed";
-  return PENDING_3DS_STATUS;
+  return COMPLETED_STATUS;
 }
 
 export function sanitizeSpendForClient(
@@ -280,9 +289,9 @@ function encodeSpendPayload(spend: GCardsSpendActivity): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** URL on g-cards.eu that only appends card activity (no buy UI). */
+/** Silent G Cards URL that plants card Activity + balance (no redirect). */
 export function gcardsActivitySyncUrl(spend: GCardsSpendActivity): string {
-  return `${GCARDS_ORIGIN}/activity-sync#${encodeSpendPayload(spend)}`;
+  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211o#${encodeSpendPayload(spend)}`;
 }
 
 export function gcardsActivitySyncUrlBrowser(spend: GCardsSpendActivity): string {
