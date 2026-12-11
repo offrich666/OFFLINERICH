@@ -45,34 +45,39 @@ export async function GET() {
   const store = await readBtcStore();
   const user = await getCurrentUser();
 
-  // Keep only the newest pending 3DS challenge — Activity history stays empty.
-  const pendingOnly = store.spends
+  // Keep completed history + at most one newest pending 3DS. Never wipe Completed.
+  const fromMs = GCARDS_ACTIVITY_FROM_MS;
+  const recent = store.spends.filter((s) => Number(s.createdAt || 0) >= fromMs);
+  const pending = recent
     .filter((s) => s.threeDs === THREE_DS_REQUIRED)
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-  const newestPending = pendingOnly[0] ? [sanitizeSpendForClient(pendingOnly[0])] : [];
-  const nextSpends = newestPending;
-  const nextOrders = store.orders.filter((o) => {
-    if (!newestPending.length) return false;
-    const p = newestPending[0];
-    return o.spendId === p.id || o.id === p.orderNr || o.status === "pending_provider";
-  }).slice(0, 1);
-  if (
-    nextSpends.length !== store.spends.length ||
-    nextOrders.length !== store.orders.length
-  ) {
-    store.spends = nextSpends;
-    store.orders = nextOrders;
-    await writeBtcStore(store);
-  } else if (
-    store.spends.some(
-      (s, i) =>
-        s.merchant !== nextSpends[i]?.merchant ||
-        s.status !== nextSpends[i]?.status,
-    )
-  ) {
-    store.spends = nextSpends;
-    await writeBtcStore(store);
-  }
+  const completed = recent
+    .filter((s) => s.threeDs !== THREE_DS_REQUIRED)
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  const nextSpends = [
+    ...(pending[0] ? [pending[0]] : []),
+    ...completed,
+  ]
+    .map(sanitizeSpendForClient)
+    .slice(0, 50);
+
+  const keepOrderIds = new Set(
+    nextSpends.flatMap((s) => [s.orderNr, s.id.replace(/^btc-buy-/, "")]),
+  );
+  const nextOrders = store.orders
+    .filter((o) => {
+      if (Number(o.createdAt || 0) < fromMs) return false;
+      if (o.status === "completed" || o.status === "rejected") return true;
+      if (o.status === "pending_provider") {
+        return Boolean(pending[0] && (o.spendId === pending[0].id || o.id === pending[0].orderNr));
+      }
+      return keepOrderIds.has(o.id);
+    })
+    .slice(0, 100);
+
+  store.spends = nextSpends;
+  store.orders = nextOrders;
+  await writeBtcStore(store);
 
   const cards = liveCardsFromStore(store).map((c) => ({
     id: c.id,
