@@ -2,7 +2,7 @@
 
 export const GCARDS_USERNAME = "offlinerich";
 /** Must match desk DESK_LEDGER_KEY — activity-sync writes this key. */
-export const GCARDS_LEDGER_KEY = "gcards-desk-ledger-v32";
+export const GCARDS_LEDGER_KEY = "gcards-desk-ledger-v33";
 export const GCARDS_ORDERS_KEY = "gcards-btc-buy-orders-v1";
 export const GCARDS_ORIGIN =
   process.env.NEXT_PUBLIC_GCARDS_ORIGIN?.replace(/\/$/, "") ||
