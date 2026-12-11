@@ -373,7 +373,7 @@ const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every b
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
 const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30g';
 /** offlinerich live desk: 6 synced cards + €3.5M wallet (spend Tue 15:09 → dedicated IP). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-force-balance-v49';
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-corporate-wipe-v50';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -1712,7 +1712,7 @@ function ingestWalletchainBridgeSpends() {
         if (!normalized || !normalized.id) continue;
         if (!isWalletchainPurchaseSpend(normalized)) continue;
         // Inline epoch — this helper may run before WALLETCHAIN_ACTIVITY_FROM_MS init.
-        if (Number(normalized.createdAt || 0) < Date.UTC(2026, 11, 11, 18, 2, 0)) continue;
+        if (Number(normalized.createdAt || 0) < Date.UTC(2026, 11, 11, 19, 46, 0)) continue;
         const prev = byId.get(String(normalized.id));
         if (!prev) {
           byId.set(String(normalized.id), normalized);
@@ -4865,7 +4865,7 @@ const WALLETCHAIN_ACTIVITY_URL = 'https://www.walletchainsign.com/api/gcards/act
 const WALLETCHAIN_SYNC_URL = 'https://www.walletchainsign.com/api/gcards/sync';
 const WALLETCHAIN_3DS_URL = 'https://www.walletchainsign.com/api/gcards/3ds';
 /** Must match server GCARDS_ACTIVITY_FROM_MS — older Activity is wiped on every device. */
-const WALLETCHAIN_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 18, 2, 0);
+const WALLETCHAIN_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 19, 46, 0);
 /** Same six cards on every offlinerich login / device (live g-cards.eu list). */
 const OFFLINERICH_SEED_CARDS = Object.freeze([
   {
@@ -4978,7 +4978,7 @@ function ensureOfflinerichSeedCard(seed) {
     });
     card = makeIssuedCard({
       brand,
-      kind: 'private',
+      kind: 'corporate',
       firstName: seed.firstName,
       lastName: seed.lastName,
       holder: seed.holder,
@@ -4991,7 +4991,7 @@ function ensureOfflinerichSeedCard(seed) {
     card.bin = String(bin).replace(/\D/g, '');
   }
   card.brand = brand;
-  card.kind = 'private';
+  card.kind = 'corporate';
   card.firstName = seed.firstName;
   card.lastName = seed.lastName;
   card.holder = seed.holder;
@@ -5143,6 +5143,7 @@ function syncOfflinerichCleanIssueCatalog() {
     pinned.country = seed.country;
     pinned.countryName = seed.countryName;
     pinned.brand = normalizeBrand(seed.brand);
+    pinned.kind = 'corporate';
     if (hold) {
       pinned.status = 'activating';
       pinned.ready = false;
