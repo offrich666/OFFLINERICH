@@ -3,11 +3,12 @@
  * Plants a completed Buy BTC spend into the offlinerich desk ledger
  * (Activity + card balance). Never navigates away — WalletChain stays put.
  *
- * CRITICAL: desk reads gcards-desk-ledger-v33 — must write that key or
+ * CRITICAL: desk reads gcards-desk-ledger-v34 — must write that key or
  * Balance stays at seed while Activity (via wc-last-completed-spend) updates.
  */
 (function () {
   const LEDGER_KEYS = [
+    "gcards-desk-ledger-v34",
     "gcards-desk-ledger-v33",
     "gcards-desk-ledger-v32",
     "gcards-desk-ledger-v31",
@@ -145,8 +146,8 @@
   if (spend && spend.id) {
     for (const key of LEDGER_KEYS) upsertSpend(key, spend);
     try {
-      // Re-read v33 for the final balance we painted.
-      const raw = localStorage.getItem("gcards-desk-ledger-v33");
+      // Re-read v34 for the final balance we painted.
+      const raw = localStorage.getItem("gcards-desk-ledger-v34");
       const data = raw ? JSON.parse(raw) || {} : {};
       paintedBalance = liveBalanceForCard(
         data,
