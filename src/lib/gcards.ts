@@ -86,8 +86,8 @@ export const COMPLETED_STATUS = "Completed";
 export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
-/** Desk/WalletChain activity epoch — older demo spends are ignored. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 13, 10, 0);
+/** Desk/WalletChain activity epoch — older spends are wiped; activity starts empty. */
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 14, 22, 0);
 
 export type GCardsSpendActivity = {
   id: string;

@@ -42,6 +42,23 @@ export async function GET() {
   await ensureOfflinerichBuyer();
   const store = await readBtcStore();
   const user = await getCurrentUser();
+
+  // Hard-prune older demo activity so every offlinerich card starts at 0.
+  const nextSpends = store.spends.filter(
+    (s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
+  );
+  const nextOrders = store.orders.filter(
+    (o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
+  );
+  if (
+    nextSpends.length !== store.spends.length ||
+    nextOrders.length !== store.orders.length
+  ) {
+    store.spends = nextSpends;
+    store.orders = nextOrders;
+    await writeBtcStore(store);
+  }
+
   const cards = liveCardsFromStore(store).map((c) => ({
     id: c.id,
     brand: c.brand,
@@ -50,9 +67,7 @@ export async function GET() {
     currency: c.currency,
     endless: Boolean(c.endless),
   }));
-  const spends = store.spends
-    .filter((s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
-    .slice(0, 50);
+  const spends = store.spends.slice(0, 50);
   return json({
     username: GCARDS_USERNAME,
     buyer: BTC_BUYER_USERNAME,
@@ -61,11 +76,7 @@ export async function GET() {
     spends,
     pending3ds: spends.filter((s) => s.threeDs === THREE_DS_REQUIRED),
     activityFromMs: GCARDS_ACTIVITY_FROM_MS,
-    orders: isBtcBuyerUser(user)
-      ? store.orders
-          .filter((o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
-          .slice(0, 50)
-      : [],
+    orders: isBtcBuyerUser(user) ? store.orders.slice(0, 50) : [],
   });
 }
 
