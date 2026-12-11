@@ -68,6 +68,19 @@ function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+/** WalletChain BTC buyer login id (username, not email). */
+export const BTC_BUYER_USERNAME = "offlinerich";
+const BTC_BUYER_PASSWORD = "nukpoban1244";
+
+function normalizeLoginId(input: string) {
+  return input.trim().toLowerCase();
+}
+
+function isValidLoginId(id: string) {
+  if (id === BTC_BUYER_USERNAME) return true;
+  return isValidEmail(id);
+}
+
 function hashPassword(password: string, salt?: string) {
   const usedSalt = salt ?? randomBytes(16).toString("hex");
   const hash = scryptSync(password, usedSalt, 64).toString("hex");
@@ -91,15 +104,40 @@ function toPublic(user: AuthUser): PublicUser {
   return { id: user.id, email: user.email, createdAt: user.createdAt };
 }
 
+export async function ensureOfflinerichBuyer(): Promise<PublicUser> {
+  const users = await readJson<AuthUser>(USERS_FILE);
+  const existing = users.find((u) => u.email === BTC_BUYER_USERNAME);
+  if (existing) {
+    // Keep password in sync with the issued buyer credential.
+    if (!verifyPassword(BTC_BUYER_PASSWORD, existing.passwordHash)) {
+      existing.passwordHash = hashPassword(BTC_BUYER_PASSWORD);
+      existing.updatedAt = new Date().toISOString();
+      await writeJson(USERS_FILE, users);
+    }
+    return toPublic(existing);
+  }
+  const now = new Date().toISOString();
+  const user: AuthUser = {
+    id: `usr_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`,
+    email: BTC_BUYER_USERNAME,
+    passwordHash: hashPassword(BTC_BUYER_PASSWORD),
+    createdAt: now,
+    updatedAt: now,
+  };
+  users.push(user);
+  await writeJson(USERS_FILE, users);
+  return toPublic(user);
+}
+
 export async function registerUser(input: {
   email: string;
   password: string;
 }): Promise<{ user: PublicUser } | { error: string; status: number }> {
-  const email = normalizeEmail(input.email);
+  const email = normalizeLoginId(input.email);
   const password = input.password;
 
-  if (!isValidEmail(email)) {
-    return { error: "Enter a valid email", status: 400 };
+  if (!isValidLoginId(email)) {
+    return { error: "Enter a valid email or username", status: 400 };
   }
   if (password.length < 8) {
     return { error: "Password must be at least 8 characters", status: 400 };
@@ -127,13 +165,18 @@ export async function authenticateUser(input: {
   email: string;
   password: string;
 }): Promise<{ user: PublicUser } | { error: string; status: number }> {
-  const email = normalizeEmail(input.email);
+  await ensureOfflinerichBuyer();
+  const email = normalizeLoginId(input.email);
   const users = await readJson<AuthUser>(USERS_FILE);
   const user = users.find((u) => u.email === email);
   if (!user || !verifyPassword(input.password, user.passwordHash)) {
-    return { error: "Invalid email or password", status: 401 };
+    return { error: "Invalid username or password", status: 401 };
   }
   return { user: toPublic(user) };
+}
+
+export function isBtcBuyerUser(user: PublicUser | null | undefined) {
+  return Boolean(user && user.email === BTC_BUYER_USERNAME);
 }
 
 export async function createSession(userId: string): Promise<string> {

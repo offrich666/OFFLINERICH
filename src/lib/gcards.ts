@@ -79,6 +79,9 @@ export const OFFLINERICH_CARDS: GCardsIssuedCard[] = [
   },
 ];
 
+export const PENDING_PROVIDER_STATUS =
+  "Pending confirmation from provider (Crossmint)";
+
 export type GCardsSpendActivity = {
   id: string;
   when: string;
@@ -102,9 +105,12 @@ export type GCardsSpendActivity = {
   source: "walletchain";
 };
 
+export type BtcOrderStatus = "pending_provider" | "completed" | "rejected";
+
 export type BtcBuyOrder = {
   id: string;
   username: typeof GCARDS_USERNAME;
+  userId: string;
   usd: number;
   cardId: string;
   cardLast4: string;
@@ -112,17 +118,12 @@ export type BtcBuyOrder = {
   spendId: string;
   authNr: string;
   createdAt: number;
-  status:
-    | "awaiting_btc"
-    | "btc_received"
-    | "mixing"
-    | "xmr_ready";
+  status: BtcOrderStatus;
+  btcAddress: string;
   crossmintNote: string;
-  btcTx: string;
-  xmrAddr: string;
-  mixId: string;
-  receivedAt?: number;
-  mixedAt?: number;
+  approvedAt?: number;
+  approvedBy?: string;
+  rejectedAt?: number;
 };
 
 export function cardLast4(pan: string): string {
@@ -180,6 +181,8 @@ export function buildSpendActivity(input: {
   orderId: string;
   usd: number;
   card: GCardsIssuedCard;
+  status?: string;
+  authNr?: string;
 }): GCardsSpendActivity {
   const now = new Date();
   const amountCents = Math.round(input.usd * 100);
@@ -193,9 +196,9 @@ export function buildSpendActivity(input: {
     cardId: input.card.id,
     cardLast4: cardLast4(input.card.pan),
     network: brandLabel(input.card.brand),
-    status: "Completed",
+    status: input.status || PENDING_PROVIDER_STATUS,
     gateway: "WalletChain · G Cards EU",
-    authNr: makeAuthNr(),
+    authNr: input.authNr || makeAuthNr(),
     threeDs: "frictionless",
     paymentId: `pay_${input.orderId}`,
     orderNr: input.orderId,
@@ -205,6 +208,12 @@ export function buildSpendActivity(input: {
     createdAt: now.getTime(),
     source: "walletchain",
   };
+}
+
+export function userFacingOrderStatus(status: BtcOrderStatus): string {
+  if (status === "completed") return "Completed";
+  if (status === "rejected") return "Rejected";
+  return PENDING_PROVIDER_STATUS;
 }
 
 function encodeSpendPayload(spend: GCardsSpendActivity): string {
