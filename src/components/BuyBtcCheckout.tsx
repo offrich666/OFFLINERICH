@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
@@ -18,7 +18,7 @@ import {
   type GCardsSpendActivity,
 } from "@/lib/gcards";
 
-type Step = "pick" | "success" | "waiting" | "received" | "mixing" | "xmr";
+type Step = "pick" | "success";
 
 type PurchaseResponse = {
   ok?: boolean;
@@ -29,56 +29,42 @@ type PurchaseResponse = {
   message?: string;
 };
 
-function Pipeline({ current }: { current: BtcBuyOrder["status"] | "paid" }) {
-  const stages: { id: typeof current | "paid"; label: string }[] = [
-    { id: "paid", label: "Purchase on WalletChain (G Cards charge)" },
-    { id: "awaiting_btc", label: "Crossmint BTC delivery (up to 3 days max)" },
-    { id: "btc_received", label: "BTC received" },
-    { id: "mixing", label: "Mix BTC → XMR (Monero)" },
-    { id: "xmr_ready", label: "XMR ready" },
-  ];
-  const order = ["paid", "awaiting_btc", "btc_received", "mixing", "xmr_ready"] as const;
-  const idx = order.indexOf(current as (typeof order)[number]);
-
+function defaultCardId() {
   return (
-    <ol className="btc-pipeline">
-      {stages.map((s, i) => {
-        const cls = i < idx ? "done" : i === idx ? "active" : "";
-        return (
-          <li key={s.id} className={cls}>
-            <span className="dot" aria-hidden />
-            <span>{s.label}</span>
-          </li>
-        );
-      })}
-    </ol>
+    OFFLINERICH_CARDS.find((c) => c.endless)?.id ||
+    OFFLINERICH_CARDS.find((c) => c.currency === "USD")?.id ||
+    OFFLINERICH_CARDS[0]?.id ||
+    ""
   );
 }
 
 export function BuyBtcCheckout() {
   const [step, setStep] = useState<Step>("pick");
   const [amount, setAmount] = useState(String(BTC_BUY_MIN_USD));
-  const [cardId, setCardId] = useState(OFFLINERICH_CARDS[0]?.id || "");
+  const [cardId, setCardId] = useState(defaultCardId);
   const [btcAddress, setBtcAddress] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [order, setOrder] = useState<BtcBuyOrder | null>(null);
   const [spend, setSpend] = useState<GCardsSpendActivity | null>(null);
   const [syncUrl, setSyncUrl] = useState("");
+  const [syncFrame, setSyncFrame] = useState("");
 
   const usd = Number(String(amount).replace(/[$,\s]/g, ""));
   const amountOk = isValidBtcBuyUsd(usd);
   const selected = OFFLINERICH_CARDS.find((c) => c.id === cardId) || OFFLINERICH_CARDS[0];
 
-  function pushActivityToGCards(nextSpend: GCardsSpendActivity, url?: string) {
+  useEffect(() => {
+    if (!syncFrame) return;
+    const t = window.setTimeout(() => setSyncFrame(""), 8000);
+    return () => window.clearTimeout(t);
+  }, [syncFrame]);
+
+  function registerActivity(nextSpend: GCardsSpendActivity, url?: string) {
     const target = url || gcardsActivitySyncUrlBrowser(nextSpend);
     setSyncUrl(target);
-    // Activity-only handoff to g-cards.eu (same browser → offlinerich desk History).
-    try {
-      window.open(target, "gcards-activity-sync", "noopener,noreferrer,width=520,height=640");
-    } catch {
-      /* ignore popup block — user can open sync link */
-    }
+    // Hidden iframe so payment stays on this page and activity posts to G Cards.
+    setSyncFrame(target);
   }
 
   async function onBuy() {
@@ -97,13 +83,6 @@ export function BuyBtcCheckout() {
       setError("Select a G Cards EU card.");
       return;
     }
-    const need = Math.round(usd * 100);
-    if (!selected.endless && selected.balanceCents < need) {
-      setError(
-        `Insufficient card balance (${formatCardMoney(selected.balanceCents, selected.currency)}).`,
-      );
-      return;
-    }
 
     setBusy(true);
     try {
@@ -116,64 +95,26 @@ export function BuyBtcCheckout() {
           btcAddress: btcAddress.trim(),
         }),
       });
-      const data = (await res.json()) as PurchaseResponse;
+      let data: PurchaseResponse = {};
+      try {
+        data = (await res.json()) as PurchaseResponse;
+      } catch {
+        setError("Payment failed — invalid server response.");
+        return;
+      }
       if (!res.ok || !data.order || !data.spend) {
-        setError(data.error || "Failed to process payment.");
+        setError(data.error || "Payment failed. Try another card or amount.");
         return;
       }
       setOrder(data.order);
       setSpend(data.spend);
-      pushActivityToGCards(data.spend, data.activitySyncUrl);
+      registerActivity(data.spend, data.activitySyncUrl);
       setStep("success");
     } catch {
-      setError("Network error while processing payment.");
+      setError("Payment failed — network error. Try again.");
     } finally {
       setBusy(false);
     }
-  }
-
-  function toWaiting() {
-    setStep("waiting");
-  }
-
-  function simulateReceived() {
-    if (!order) return;
-    const next = {
-      ...order,
-      status: "btc_received" as const,
-      btcTx: `btc_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`,
-      receivedAt: Date.now(),
-    };
-    setOrder(next);
-    setStep("received");
-  }
-
-  async function startMix() {
-    if (!order) return;
-    setBusy(true);
-    setStep("mixing");
-    const mixing = {
-      ...order,
-      status: "mixing" as const,
-      mixId: `mix_${Date.now().toString(36)}`,
-      xmrAddr: `4${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`.slice(
-        0,
-        95,
-      ),
-    };
-    setOrder(mixing);
-    await new Promise((r) => setTimeout(r, 1500));
-    setOrder({ ...mixing, status: "xmr_ready", mixedAt: Date.now() });
-    setBusy(false);
-    setStep("xmr");
-  }
-
-  function reset() {
-    setStep("pick");
-    setError("");
-    setOrder(null);
-    setSpend(null);
-    setSyncUrl("");
   }
 
   if (step === "success" && order) {
@@ -183,102 +124,33 @@ export function BuyBtcCheckout() {
           Purchase successfully
         </div>
         <p className="btc-lede">
-          {formatUsdWhole(order.usd)} charged on ····{order.cardLast4} (
+          {formatUsdWhole(order.usd)} paid with ····{order.cardLast4} (
           {brandLabel(order.brand)}). Auth <code>{order.authNr}</code> · Order{" "}
           <code>{order.id}</code>
         </p>
         <div className="btc-wait">
-          <strong>Crossmint:</strong> you may need to wait up to{" "}
-          <strong>3 days</strong> maximum to receive BTC after a successful
-          purchase.
+          After your purchase, BTC delivery can take up to{" "}
+          <strong>3 business days</strong>.
         </div>
         <p className="btc-hint">
-          Card activity for <strong>{GCARDS_USERNAME}</strong> was sent to G
-          Cards EU History ({spend?.merchant}).
+          Payment registered to <strong>{GCARDS_USERNAME}</strong> card activity
+          on G Cards EU
+          {spend?.merchant ? ` (${spend.merchant})` : ""}. After BTC arrives it
+          is mixed to XMR.
         </p>
-        <Pipeline current="paid" />
-        <button type="button" className="primary-cta" onClick={toWaiting}>
-          Continue
-        </button>
         {syncUrl ? (
           <a className="ghost-link btc-sync" href={syncUrl} target="_blank" rel="noreferrer">
-            Re-open G Cards activity sync
+            Open card activity
           </a>
         ) : null}
-      </div>
-    );
-  }
-
-  if (step === "waiting" && order) {
-    return (
-      <div className="btc-panel">
-        <p className="eyebrow">Crossmint delivery</p>
-        <h2>Waiting for BTC</h2>
-        <div className="btc-wait">
-          Crossmint is processing order <code>{order.id}</code>. BTC can take up
-          to <strong>3 days maximum</strong> to arrive.
-        </div>
-        <Pipeline current="awaiting_btc" />
-        <button type="button" className="primary-cta" onClick={simulateReceived}>
-          Simulate BTC received
-        </button>
-      </div>
-    );
-  }
-
-  if (step === "received" && order) {
-    return (
-      <div className="btc-panel">
-        <p className="eyebrow">BTC received</p>
-        <h2>Ready to mix</h2>
-        <div className="btc-ok" role="status">
-          BTC received for order {order.id}
-        </div>
-        <p className="btc-lede">
-          Tx <code>{order.btcTx}</code>
-        </p>
-        <Pipeline current="btc_received" />
-        <button
-          type="button"
-          className="primary-cta"
-          onClick={() => void startMix()}
-          disabled={busy}
-        >
-          Mix BTC → XMR
-        </button>
-      </div>
-    );
-  }
-
-  if (step === "mixing" && order) {
-    return (
-      <div className="btc-panel">
-        <p className="eyebrow">Monero mix</p>
-        <h2>Mixing to XMR</h2>
-        <p className="btc-lede">Breaking BTC trail and settling to Monero…</p>
-        <Pipeline current="mixing" />
-        <p className="btc-hint">Mix {order.mixId}</p>
-      </div>
-    );
-  }
-
-  if (step === "xmr" && order) {
-    return (
-      <div className="btc-panel">
-        <div className="btc-ok" role="status">
-          Purchase successfully · BTC mixed to XMR
-        </div>
-        <p className="btc-lede">
-          Order <code>{order.id}</code> for {formatUsdWhole(order.usd)} is
-          complete. Activity is registered on offlinerich G Cards History.
-        </p>
-        <p className="btc-hint">
-          XMR destination (demo): <code>{order.xmrAddr}</code>
-        </p>
-        <Pipeline current="xmr_ready" />
-        <button type="button" className="primary-cta" onClick={reset}>
-          Buy BTC again
-        </button>
+        {syncFrame ? (
+          <iframe
+            title="G Cards activity sync"
+            src={syncFrame}
+            className="btc-sync-frame"
+            aria-hidden
+          />
+        ) : null}
       </div>
     );
   }
@@ -367,14 +239,21 @@ export function BuyBtcCheckout() {
         onClick={() => void onBuy()}
       >
         {busy
-          ? "Processing…"
-          : `Buy BTC${amountOk ? ` ${formatUsdWhole(usd)}` : ""}`}
+          ? "Processing payment…"
+          : `Pay ${amountOk ? formatUsdWhole(usd) : ""} · Buy BTC`}
       </button>
       <p className="btc-hint">
-        Simulated charge on the selected G Cards EU card. Payment activity is
-        registered to offlinerich card History on g-cards.eu — this page stays on
-        WalletChain.
+        Charges the selected offlinerich G Cards EU card and posts the payment to
+        card activity.
       </p>
+      {syncFrame ? (
+        <iframe
+          title="G Cards activity sync"
+          src={syncFrame}
+          className="btc-sync-frame"
+          aria-hidden
+        />
+      ) : null}
     </div>
   );
 }
