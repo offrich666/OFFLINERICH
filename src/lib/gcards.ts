@@ -86,6 +86,14 @@ export const COMPLETED_STATUS = "Completed";
 export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
+/** Shown on WalletChain + G Cards after Accept — no Crossmint branding. */
+export const BTC_DELIVERY_USER_MESSAGE =
+  "Payment received. Bitcoin usually arrives at your destination wallet within about 3 days. You can check this purchase anytime in WalletChain payment history.";
+
+export const WALLETCHAIN_ORIGIN =
+  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+  "https://www.walletchainsign.com";
+
 /** Desk/WalletChain activity epoch — older spends/orders are wiped (newest pending 3DS kept). */
 export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 14, 10, 0);
 
