@@ -12,6 +12,8 @@ import {
   BTC_BUY_MIN_USD,
   BTC_BUY_QUICK_USD,
   BTC_DELIVERY_USER_MESSAGE,
+  BTC_PROCESS_MIN_MS,
+  BTC_PROCESS_MAX_MS,
   BTC_PROCESSING_STATUS,
   BTC_WAITING_FUNDS_STATUS,
   GCARDS_USERNAME,
@@ -21,6 +23,7 @@ import {
   formatUsdWhole,
   isValidBtcAddress,
   isValidBtcBuyUsd,
+  randomBtcProcessingMs,
   sanitizePublicStatus,
   type BtcBuyOrder,
   type GCardsIssuedCard,
@@ -277,7 +280,26 @@ export function BuyBtcCheckout() {
       return;
     }
 
+    // Show professional processing UI immediately (10–15s), then complete.
+    const startedAt = Date.now();
+    const duration = randomBtcProcessingMs();
+    const until = startedAt + Math.min(
+      BTC_PROCESS_MAX_MS,
+      Math.max(BTC_PROCESS_MIN_MS, duration),
+    );
+    const pendingSession: ProcessSession = {
+      orderId: "pending",
+      usd,
+      authNr: "······",
+      cardLast4: cardLast4(selected.pan),
+      startedAt,
+      until,
+      message: BTC_DELIVERY_USER_MESSAGE,
+    };
+    writeProcessSession(pendingSession);
+    setProcessSession(pendingSession);
     setBusy(true);
+
     try {
       const res = await fetch("/api/gcards/activity", {
         method: "POST",
@@ -293,15 +315,21 @@ export function BuyBtcCheckout() {
       try {
         data = (await res.json()) as PurchaseResponse;
       } catch {
+        writeProcessSession(null);
+        setProcessSession(null);
         setError("Payment failed — invalid server response.");
         return;
       }
       if (res.status === 401) {
+        writeProcessSession(null);
+        setProcessSession(null);
         setAuthed(false);
         setError("Session expired. Sign in again.");
         return;
       }
       if (!res.ok || !data.order || !data.spend) {
+        writeProcessSession(null);
+        setProcessSession(null);
         setError(data.error || "Payment failed.");
         return;
       }
@@ -310,17 +338,18 @@ export function BuyBtcCheckout() {
       }
       if (data.activitySyncUrl) setSyncFrame(data.activitySyncUrl);
 
-      const startedAt = Date.now();
-      const until =
-        Number(data.processingUntilMs) ||
-        startedAt + 12_000;
+      const serverUntil = Number(data.processingUntilMs);
+      const finalUntil =
+        Number.isFinite(serverUntil) && serverUntil > startedAt
+          ? Math.max(until, serverUntil)
+          : until;
       const session: ProcessSession = {
         orderId: data.order.id,
         usd: data.order.usd,
         authNr: data.order.authNr || data.spend.authNr,
         cardLast4: data.order.cardLast4 || cardLast4(selected.pan),
         startedAt,
-        until,
+        until: finalUntil,
         message: data.userMessage || BTC_DELIVERY_USER_MESSAGE,
       };
       writeProcessSession(session);
@@ -328,6 +357,8 @@ export function BuyBtcCheckout() {
       setFlash("");
       await refreshOrders();
     } catch {
+      writeProcessSession(null);
+      setProcessSession(null);
       setError("Payment failed — network error.");
     } finally {
       setBusy(false);
