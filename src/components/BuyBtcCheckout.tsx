@@ -267,9 +267,8 @@ export function BuyBtcCheckout() {
       if (Array.isArray(data.cards) && data.cards.length) {
         setCards(data.cards);
       }
-      const syncUrl =
-        data.activitySyncUrl || gcardsActivitySyncUrlBrowser(data.spend);
-      setSyncFrame(syncUrl);
+      // Do NOT iframe activity-sync — it was re-injecting old spends into G Cards.
+      setSyncFrame("");
       setPending3ds({
         orderId: data.order.id,
         spendId: data.spend.id,

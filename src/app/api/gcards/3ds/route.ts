@@ -32,7 +32,25 @@ export async function OPTIONS() {
 export async function GET() {
   await ensureOfflinerichBuyer();
   const store = await readBtcStore();
-  const pending = store.spends.filter((s) => s.threeDs === THREE_DS_REQUIRED);
+  const pendingAll = store.spends
+    .filter((s) => s.threeDs === THREE_DS_REQUIRED)
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  // Only the newest challenge is actionable — drop the rest from the store.
+  const pending = pendingAll[0] ? [pendingAll[0]] : [];
+  if (pendingAll.length > 1) {
+    const keepId = pending[0].id;
+    const keepOrder = pending[0].orderNr;
+    store.spends = store.spends.filter(
+      (s) => s.threeDs !== THREE_DS_REQUIRED || s.id === keepId,
+    );
+    store.orders = store.orders.filter(
+      (o) =>
+        o.status !== "pending_provider" ||
+        o.spendId === keepId ||
+        o.id === keepOrder,
+    );
+    await writeBtcStore(store);
+  }
   return json({
     pending,
     cards: liveCardsFromStore(store).map((c) => ({
