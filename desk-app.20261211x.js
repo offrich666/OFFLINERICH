@@ -373,7 +373,7 @@ const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every b
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
 const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30g';
 /** offlinerich live desk: 6 synced cards + €3.5M wallet (spend Tue 15:09 → dedicated IP). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-force-balance-v48';
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-force-balance-v49';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -1040,6 +1040,7 @@ function offlinerichLiveBalanceCents(card) {
   }
   const remote = state.remoteCardBalances && Number(state.remoteCardBalances[id]);
   if (Number.isFinite(remote) && remote >= 0) {
+    // Durable API wins across phone/tablet/PC — never show a higher local seed.
     live = Math.min(live, Math.floor(remote));
   }
   // Hard guarantee: any Activity on this card must reduce Balance below seed.
@@ -2044,23 +2045,67 @@ function downloadBlob(blob, filename) {
 
 function enforceDeskBuildStamp() {
   try {
-    const meta = document.querySelector('meta[name="desk-build"]');
-    const htmlBuild = meta?.getAttribute('content') || document.body?.dataset?.deskBuild || '';
+    // Bust SW/HTTP caches once per build — keep the address bar as plain /desk/
+    // (never force ?v=20261211… into the URL).
+    const key = `gcards-desk-build-bust-${DESK_BUILD}`;
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      try {
+        if (window.caches && caches.keys) {
+          caches.keys().then((keys) => {
+            keys.forEach((k) => { try { caches.delete(k); } catch { /* ignore */ } });
+          });
+        }
+      } catch { /* ignore */ }
+      try {
+        if (navigator.serviceWorker) {
+          navigator.serviceWorker.getRegistrations().then((regs) => {
+            regs.forEach((r) => { try { r.unregister(); } catch { /* ignore */ } });
+          });
+        }
+      } catch { /* ignore */ }
+    }
     const u = new URL(location.href);
-    const urlBuild = String(u.searchParams.get('v') || '');
-    // Keep URL + HTML build stamp aligned with this JS bundle (fixes stale hard-refresh caches).
-    if (urlBuild !== DESK_BUILD || (htmlBuild && htmlBuild !== DESK_BUILD)) {
-      const key = `gcards-desk-build-force-${DESK_BUILD}`;
-      if (!sessionStorage.getItem(key)) {
-        sessionStorage.setItem(key, '1');
-        u.searchParams.set('v', DESK_BUILD);
-        u.searchParams.set('b', DESK_BUILD);
-        location.replace(u.toString());
-      }
+    if (u.searchParams.has('v') || u.searchParams.has('b')) {
+      u.searchParams.delete('v');
+      u.searchParams.delete('b');
+      const clean = u.pathname + (u.searchParams.toString() ? `?${u.searchParams}` : '') + u.hash;
+      history.replaceState(null, '', clean);
     }
   } catch {
     /* ignore */
   }
+}
+
+/** Re-pull durable Activity+balances whenever the tab/phone becomes visible. */
+function bindWalletchainCrossDeviceSync() {
+  if (state._walletchainFocusBound) return;
+  state._walletchainFocusBound = true;
+  const kick = () => {
+    if (!isOfflinerichDesk()) return;
+    void syncWalletchainSpendsIntoDesk().then((changed) => {
+      try { ingestWalletchainBridgeSpends(); } catch { /* ignore */ }
+      applyWalletchainCardBalancesFromSpends();
+      saveDeskLedger();
+      if (typeof render === 'function') render();
+      try { forceDomCardBalance(); } catch { /* ignore */ }
+      return changed;
+    });
+  };
+  try {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') kick();
+    });
+  } catch { /* ignore */ }
+  try {
+    window.addEventListener('focus', kick);
+  } catch { /* ignore */ }
+  try {
+    window.addEventListener('pageshow', kick);
+  } catch { /* ignore */ }
+  try {
+    window.addEventListener('online', kick);
+  } catch { /* ignore */ }
 }
 
 function pdfCircleOps(cx, cy, r, fillRgb, { multiply = false } = {}) {
@@ -5113,6 +5158,7 @@ function syncOfflinerichCleanIssueCatalog() {
   state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
   state.deskBalanceSeeded = true;
   saveDeskLedger();
+  bindWalletchainCrossDeviceSync();
   void syncWalletchainSpendsIntoDesk().then(() => {
     try { ingestWalletchainBridgeSpends(); } catch { /* ignore */ }
     applyWalletchainCardBalancesFromSpends();
@@ -5130,7 +5176,7 @@ function syncOfflinerichCleanIssueCatalog() {
         if (typeof render === 'function') render();
         try { forceDomCardBalance(); } catch { /* ignore */ }
       });
-    }, 2000);
+    }, 1500);
   }
   return { primary, seedMc: null };
 }
@@ -5740,7 +5786,8 @@ function richguyOffgridShellHtml(mainHtml) {
         if (typeof render === 'function') render();
       });
     };
-    state._walletchain3dsPoll = setInterval(refreshBalances, 2000);
+    bindWalletchainCrossDeviceSync();
+    state._walletchain3dsPoll = setInterval(refreshBalances, 1500);
     refreshBalances();
   }
   const item = (key, label) =>
@@ -5766,7 +5813,7 @@ function richguyOffgridShellHtml(mainHtml) {
       ${gcardsLogoHtml()}
       ${headerAction}
     </header>
-    <p class="og-hero-sub" style="margin:0;padding:4px 16px;font-size:11px;opacity:.55">desk 20261211x</p>
+    <p class="og-hero-sub" style="margin:0;padding:4px 16px;font-size:11px;opacity:.55">desk 20261211x · sync</p>
     <div class="og-layout">
       ${side}
       <main class="og-main">
@@ -6415,8 +6462,11 @@ async function syncWalletchainSpendsIntoDesk() {
   if (!isOfflinerichDesk()) return false;
   try {
     let changed = false;
-    // Upload this device's ledger first so other phones/PCs can pull it.
-    if (await pushLocalLedgerToWalletchain()) changed = true;
+    bindWalletchainCrossDeviceSync();
+    // Fold any silent-iframe spends into memory before talking to the server.
+    try {
+      if (ingestWalletchainBridgeSpends()) changed = true;
+    } catch { /* ignore */ }
     try {
       const raw = localStorage.getItem('wc-last-completed-spend');
       if (raw) {
@@ -6448,6 +6498,7 @@ async function syncWalletchainSpendsIntoDesk() {
       try { sessionStorage.setItem('wc-3ds-challenge', urlToken); } catch { /* ignore */ }
     }
 
+    // PULL first — durable API is the cross-device source of truth (phone/tablet/PC).
     const res = await fetch(WALLETCHAIN_ACTIVITY_URL, {
       method: 'GET',
       mode: 'cors',
@@ -6466,7 +6517,7 @@ async function syncWalletchainSpendsIntoDesk() {
         const card = (state.deskCards || []).find((c) => c && c.id === id);
         if (!card || card.endless) continue;
         const next = Math.floor(bal);
-        // Always adopt the lower (more charged) figure from the durable API.
+        // Always mirror the durable API balance on every device.
         if (Number(card.balanceCents || 0) !== next) {
           card.balanceCents = next;
           changed = true;
@@ -6491,6 +6542,26 @@ async function syncWalletchainSpendsIntoDesk() {
           state.deskSpends = [];
           changed = true;
         }
+      } else if (remoteRows.length) {
+        // Remote Activity is authoritative for cross-device sync.
+        const next = remoteRows
+          .slice()
+          .sort((a, b) => spendTimestamp(b) - spendTimestamp(a))
+          .slice(0, 50);
+        // Keep brand-new local-only rows not yet on the server (this device just paid).
+        const remoteIds = new Set(next.map((s) => String(s.id)));
+        for (const s of prior) {
+          if (s && !remoteIds.has(String(s.id)) && isWalletchainPurchaseSpend(s)) {
+            next.push(s);
+          }
+        }
+        next.sort((a, b) => spendTimestamp(b) - spendTimestamp(a));
+        const trimmed = next.slice(0, 50);
+        const sig = (rows) => (rows || []).map((s) => `${s && s.id}:${s && s.amountCents}:${s && s.balanceAfterCents}:${s && s.threeDs}`).join('|');
+        if (sig(state.deskSpends) !== sig(trimmed)) {
+          state.deskSpends = trimmed;
+          changed = true;
+        }
       } else {
         const next = [...byId.values()]
           .sort((a, b) => spendTimestamp(b) - spendTimestamp(a))
@@ -6501,7 +6572,11 @@ async function syncWalletchainSpendsIntoDesk() {
           changed = true;
         }
       }
+      state.walletchainSyncReady = true;
     }
+
+    // Then PUSH this device's rows so other phones/tablets/PCs pick them up.
+    if (await pushLocalLedgerToWalletchain()) changed = true;
 
     try {
       const token = String(state.walletchain3dsToken || urlToken || '').trim();
