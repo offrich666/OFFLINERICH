@@ -5,7 +5,7 @@ import { BTC_BUY_MAX_USD, BTC_BUY_MIN_USD, formatUsdWhole } from "@/lib/gcards";
 export const metadata = {
   title: "Buy BTC · WalletChain",
   description:
-    "Buy Bitcoin only from $30,000 to $100,000 with G Cards EU. Crossmint delivery, then mix to XMR.",
+    "Buy Bitcoin only from $30,000 to $100,000 with G Cards EU. After purchase, BTC delivery can take up to 3 business days.",
 };
 
 export default function BuyBtcPage() {
@@ -26,9 +26,7 @@ export default function BuyBtcPage() {
           <p className="eyebrow">WalletChain</p>
           <h1>Buy BTC</h1>
           <p>
-            Bitcoin only. Pay with a G Cards EU card issued to offlinerich. After
-            purchase, Crossmint may take up to 3 days to deliver BTC — then we
-            mix to XMR.
+            Bitcoin only. Pay with a G Cards EU card issued to offlinerich.
           </p>
         </div>
 

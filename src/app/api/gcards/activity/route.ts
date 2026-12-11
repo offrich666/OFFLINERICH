@@ -19,8 +19,11 @@ type StoreShape = {
   orders: BtcBuyOrder[];
 };
 
-const STORE_DIR = path.join(process.cwd(), ".data");
-const STORE_FILE = path.join(STORE_DIR, "gcards-offlinerich-activity.json");
+/** Vercel serverless only allows writes under /tmp. */
+const STORE_DIR = path.join("/tmp", "offlinerich-gcards");
+const STORE_FILE = path.join(STORE_DIR, "activity.json");
+
+const memoryStore: StoreShape = { spends: [], orders: [] };
 
 async function readStore(): Promise<StoreShape> {
   try {
@@ -31,13 +34,30 @@ async function readStore(): Promise<StoreShape> {
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
     };
   } catch {
-    return { spends: [], orders: [] };
+    return {
+      spends: [...memoryStore.spends],
+      orders: [...memoryStore.orders],
+    };
   }
 }
 
 async function writeStore(store: StoreShape) {
-  await mkdir(STORE_DIR, { recursive: true });
-  await writeFile(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+  memoryStore.spends = store.spends;
+  memoryStore.orders = store.orders;
+  try {
+    await mkdir(STORE_DIR, { recursive: true });
+    await writeFile(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+  } catch {
+    /* memory fallback is enough for the purchase response */
+  }
+}
+
+function cardCanCover(card: (typeof OFFLINERICH_CARDS)[number], usd: number) {
+  if (card.endless) return true;
+  const needCents = Math.round(usd * 100);
+  if (card.currency === "USD") return card.balanceCents >= needCents;
+  // EUR cards: treat available EUR as covering the USD purchase 1:1 for desk ledger.
+  return card.balanceCents >= needCents;
 }
 
 export async function GET() {
@@ -73,19 +93,20 @@ export async function POST(req: Request) {
 
   const card =
     OFFLINERICH_CARDS.find((c) => c.id === String(body.cardId || "")) ||
+    OFFLINERICH_CARDS.find((c) => c.endless) ||
     OFFLINERICH_CARDS[0];
   if (!card) {
     return NextResponse.json({ error: "No offlinerich card available" }, { status: 400 });
   }
 
-  const need = Math.round(usd * 100);
-  if (!card.endless && card.balanceCents < need) {
+  if (!cardCanCover(card, usd)) {
     return NextResponse.json(
-      { error: "Insufficient simulated card balance for this amount" },
+      { error: "Insufficient card balance for this amount. Choose another card." },
       { status: 400 },
     );
   }
 
+  const btcAddress = String(body.btcAddress || "").trim();
   const orderId = `OR-BTC-${Date.now().toString(36).toUpperCase()}`;
   const spend = buildSpendActivity({ orderId, usd, card });
   const order: BtcBuyOrder = {
@@ -100,7 +121,7 @@ export async function POST(req: Request) {
     createdAt: Date.now(),
     status: "awaiting_btc",
     crossmintNote:
-      "Crossmint: BTC delivery can take up to 3 days maximum after a successful purchase.",
+      "After purchase, BTC delivery can take up to 3 business days.",
     btcTx: "",
     xmrAddr: "",
     mixId: "",
@@ -114,9 +135,8 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ok: true,
     username: GCARDS_USERNAME,
-    order,
+    order: { ...order, btcAddress },
     spend,
-    /** Open this on g-cards.eu origin to append offlinerich desk History only. */
     activitySyncUrl: gcardsActivitySyncUrl(spend),
     message: "Purchase successfully",
   });
