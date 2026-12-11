@@ -16,7 +16,7 @@
   /** Your personal domain — primary public URL for PC and iPhone. */
   const CUSTOM_ORIGIN = 'https://www.g-cards.eu';
 
-  const LIVE_SHA = '24b5f7a5d197ceb3defb2bf26cc38aab6fa44899';
+  const LIVE_SHA = '41a6758e6b5274daa9c7aef9ceacdc09cf290aed';
   const MIRROR_HTML =
     'https://rawcdn.githack.com/offrich666/OFFLINERICH/' + LIVE_SHA + '/public';
   // Prefer SHA assets (cache-stable across Chrome / Safari / mobile). Branch tip lags on jsDelivr.
@@ -34,7 +34,6 @@
       if (file === 'desk.html') return '/desk';
       if (file === 'company.html') return '/company';
       if (file === 'pay.html') return '/pay';
-      if (file === 'activity-sync.html') return '/activity-sync';
       if (file === 'integration.html') return '/integration';
       return '/' + file.replace(/^\.\//, '');
     }
@@ -45,7 +44,6 @@
     if (file === 'desk.html') return `${location.origin}/desk`;
     if (file === 'company.html') return `${location.origin}/company`;
     if (file === 'pay.html') return `${location.origin}/pay`;
-    if (file === 'activity-sync.html') return `${location.origin}/activity-sync`;
     if (file === 'integration.html') return `${location.origin}/integration`;
     return `${location.origin}/${file.replace(/^\.\//, '')}`;
   }
