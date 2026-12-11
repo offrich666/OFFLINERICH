@@ -4,8 +4,7 @@ import { BTC_BUY_MAX_USD, BTC_BUY_MIN_USD, formatUsdWhole } from "@/lib/gcards";
 
 export const metadata = {
   title: "Buy BTC · WalletChain",
-  description:
-    "Sign in to buy Bitcoin $30,000–$100,000 with G Cards EU. Confirm 3-D Secure, then pending Crossmint until admin approval.",
+  description: "Sign in and buy Bitcoin $30,000–$100,000 with your cards.",
 };
 
 export default function BuyBtcPage() {
@@ -25,10 +24,7 @@ export default function BuyBtcPage() {
         <div className="checkout-copy checkout-copy-simple">
           <p className="eyebrow">WalletChain</p>
           <h1>Buy BTC</h1>
-          <p>
-            Sign in as offlinerich, pay with a G Cards EU card, and track
-            purchases in transaction history.
-          </p>
+          <p>Sign in, choose a card, and pay.</p>
         </div>
 
         <div className="checkout-panel">

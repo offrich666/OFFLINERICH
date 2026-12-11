@@ -3,8 +3,8 @@ import {
   BTC_BUY_MAX_USD,
   BTC_BUY_MIN_USD,
   GCARDS_USERNAME,
-  PENDING_PROVIDER_STATUS,
-  THREE_DS_ACCEPTED,
+  PENDING_3DS_STATUS,
+  THREE_DS_REQUIRED,
   buildSpendActivity,
   gcardsActivitySyncUrl,
   isValidBtcAddress,
@@ -45,7 +45,6 @@ export async function GET() {
     id: c.id,
     brand: c.brand,
     pan: c.pan,
-    holder: c.holder,
     balanceCents: c.balanceCents,
     currency: c.currency,
     endless: Boolean(c.endless),
@@ -56,6 +55,7 @@ export async function GET() {
     authenticated: isBtcBuyerUser(user),
     cards,
     spends: store.spends.slice(0, 50),
+    pending3ds: store.spends.filter((s) => s.threeDs === THREE_DS_REQUIRED),
     orders: isBtcBuyerUser(user) ? store.orders.slice(0, 50) : [],
   });
 }
@@ -74,19 +74,11 @@ export async function POST(req: Request) {
     usd?: number;
     cardId?: string;
     btcAddress?: string;
-    threeDsAccepted?: boolean;
   };
   try {
     body = await req.json();
   } catch {
     return json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  if (!body.threeDsAccepted) {
-    return json(
-      { error: "Confirm 3-D Secure on the card before purchasing." },
-      { status: 400 },
-    );
   }
 
   const usd = Number(body.usd);
@@ -121,18 +113,13 @@ export async function POST(req: Request) {
     );
   }
 
-  const balanceAfter = card.endless
-    ? balanceBefore
-    : Math.max(0, balanceBefore - amountCents);
-
   const orderId = `OR-BTC-${Date.now().toString(36).toUpperCase()}`;
   const spend = buildSpendActivity({
     orderId,
     usd,
     card,
-    status: PENDING_PROVIDER_STATUS,
-    threeDs: THREE_DS_ACCEPTED,
-    balanceAfterCents: balanceAfter,
+    status: PENDING_3DS_STATUS,
+    threeDs: THREE_DS_REQUIRED,
   });
   const order: BtcBuyOrder = {
     id: orderId,
@@ -147,10 +134,9 @@ export async function POST(req: Request) {
     createdAt: Date.now(),
     status: "pending_provider",
     btcAddress,
-    crossmintNote: PENDING_PROVIDER_STATUS,
+    crossmintNote: PENDING_3DS_STATUS,
   };
 
-  store.cardBalances[card.id] = balanceAfter;
   store.spends = [spend, ...store.spends.filter((s) => s.id !== spend.id)].slice(
     0,
     200,
@@ -170,12 +156,11 @@ export async function POST(req: Request) {
       id: c.id,
       brand: c.brand,
       pan: c.pan,
-      holder: c.holder,
       balanceCents: c.balanceCents,
       currency: c.currency,
     })),
     activitySyncUrl: gcardsActivitySyncUrl(spend),
-    message: "Payment confirmed",
-    userMessage: "Completed",
+    message: "Payment submitted",
+    userMessage: "Payment submitted",
   });
 }

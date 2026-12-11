@@ -73,6 +73,9 @@
 
   function applyCardBalance(cards, spend) {
     const list = Array.isArray(cards) ? cards.map((c) => ({ ...c })) : [];
+    // Pending 3-D Secure: activity only — balance deducts after Accept on desk.
+    const three = String(spend.threeDs || "").toLowerCase();
+    if (three === "challenge_required") return list;
     let card =
       list.find((c) => c && String(c.id) === spend.cardId) ||
       list.find((c) => {
@@ -82,7 +85,7 @@
     if (!card || card.endless) return list;
     if (typeof spend.balanceAfterCents === "number") {
       card.balanceCents = spend.balanceAfterCents;
-    } else {
+    } else if (three === "challenge_accepted") {
       card.balanceCents = Math.max(
         0,
         Number(card.balanceCents || 0) - Number(spend.amountCents || 0),

@@ -81,7 +81,9 @@ export const OFFLINERICH_CARDS: GCardsIssuedCard[] = [
 
 export const PENDING_PROVIDER_STATUS =
   "Pending confirmation from provider (Crossmint)";
+export const PENDING_3DS_STATUS = "Awaiting 3-D Secure";
 export const COMPLETED_STATUS = "Completed";
+export const THREE_DS_REQUIRED = "challenge_required";
 export const THREE_DS_ACCEPTED = "challenge_accepted";
 
 export type GCardsSpendActivity = {
@@ -223,7 +225,7 @@ export function buildSpendActivity(input: {
 export function userFacingOrderStatus(status: BtcOrderStatus): string {
   if (status === "completed") return COMPLETED_STATUS;
   if (status === "rejected") return "Rejected";
-  return PENDING_PROVIDER_STATUS;
+  return "Pending";
 }
 
 function encodeSpendPayload(spend: GCardsSpendActivity): string {
