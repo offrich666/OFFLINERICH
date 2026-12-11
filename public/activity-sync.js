@@ -5,6 +5,7 @@
  */
 (function () {
   const LEDGER_KEYS = [
+    "gcards-desk-ledger-v29",
     "gcards-desk-ledger-v28",
     "gcards-desk-ledger-v27",
     "gcards-desk-ledger-v26",
@@ -41,10 +42,7 @@
         spend,
         ...spends.filter((s) => s && String(s.id) !== String(spend.id)),
       ].slice(0, 50);
-      if (
-        spend.cardId &&
-        typeof spend.balanceAfterCents === "number"
-      ) {
+      if (spend.cardId && typeof spend.balanceAfterCents === "number") {
         const cards = Array.isArray(data.deskCards) ? data.deskCards : [];
         let hit = false;
         data.deskCards = cards.map((c) => {
@@ -102,7 +100,6 @@
     /* ignore */
   }
 
-  // Embedded iframe: blank page, no redirect. Top-level: status only, no auto-nav.
   if (embedded) {
     try {
       document.documentElement.style.background = "transparent";

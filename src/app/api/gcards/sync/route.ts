@@ -109,9 +109,9 @@ export async function POST(req: Request) {
     }
   }
 
-  const spends = [...byId.values()].sort(
-    (a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0),
-  );
+  const spends = [...byId.values()]
+    .filter((s) => Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS)
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
 
   // Source of truth: seed − all WalletChain spends (instant complete, no 3DS hold).
   for (const card of OFFLINERICH_CARDS) {
@@ -141,6 +141,9 @@ export async function POST(req: Request) {
   }
 
   store.spends = spends.slice(0, 200);
+  store.orders = store.orders.filter(
+    (o) => Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
+  );
   if (changed) await writeBtcStore(store);
 
   const cards = liveCardsFromStore(store).map((c) => ({

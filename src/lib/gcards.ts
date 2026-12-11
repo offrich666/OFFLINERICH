@@ -93,7 +93,7 @@ export const BTC_DELIVERY_USER_MESSAGE =
 export const BTC_WAITING_FUNDS_STATUS = "Waiting for funds to lift";
 
 /** Desk/WalletChain activity epoch — older spends/orders are wiped. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 14, 10, 0);
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 18, 2, 0);
 
 /** Strip legacy Crossmint wording from stored spend/order copy. */
 export function sanitizePublicStatus(status: string): string {
@@ -293,7 +293,7 @@ function encodeSpendPayload(spend: GCardsSpendActivity): string {
 
 /** Silent G Cards URL that plants card Activity + balance (no redirect). */
 export function gcardsActivitySyncUrl(spend: GCardsSpendActivity): string {
-  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211q#${encodeSpendPayload(spend)}`;
+  return `${GCARDS_ORIGIN}/wc-sync/?v=20261211t#${encodeSpendPayload(spend)}`;
 }
 
 export function gcardsActivitySyncUrlBrowser(spend: GCardsSpendActivity): string {

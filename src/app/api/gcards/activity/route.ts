@@ -118,16 +118,33 @@ export async function GET() {
   const user = await getCurrentUser();
 
   const fromMs = GCARDS_ACTIVITY_FROM_MS;
-  let migrated = finalizeWalletchainLedger(store);
+  const beforeSpends = store.spends.length;
+  const beforeOrders = store.orders.length;
+  // Drop every spend/order before the wipe epoch (fresh Activity for all devices).
+  store.spends = store.spends.filter((s) => Number(s.createdAt || 0) >= fromMs);
+  store.orders = store.orders.filter((o) => Number(o.createdAt || 0) >= fromMs);
+  let migrated =
+    store.spends.length !== beforeSpends ||
+    store.orders.length !== beforeOrders;
+
+  if (!store.spends.length) {
+    // Clean slate: every card back to seed balance.
+    for (const card of OFFLINERICH_CARDS) {
+      if (store.cardBalances[card.id] !== card.balanceCents) {
+        store.cardBalances[card.id] = card.balanceCents;
+        migrated = true;
+      }
+    }
+  } else if (finalizeWalletchainLedger(store)) {
+    migrated = true;
+  }
 
   const nextSpends = store.spends
-    .filter((s) => Number(s.createdAt || 0) >= fromMs)
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
     .map(sanitizeSpendForClient)
     .slice(0, 50);
 
   const nextOrders = store.orders
-    .filter((o) => Number(o.createdAt || 0) >= fromMs)
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
     .slice(0, 100)
     .map((o) => {
@@ -143,8 +160,8 @@ export async function GET() {
 
   store.spends = nextSpends;
   store.orders = nextOrders;
-  // Persist migrated balances even when the serverless /tmp instance is cold.
-  if (migrated) await writeBtcStore(store);
+  // Persist wipe/migrate so every device + serverless instance converges.
+  await writeBtcStore(store);
 
   const cards = liveCardsFromStore(store).map((c) => ({
     id: c.id,
