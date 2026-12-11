@@ -92,9 +92,19 @@ export const BTC_DELIVERY_USER_MESSAGE =
   "Payment received. Your card was charged successfully. Bitcoin is preparing for delivery — funds usually arrive at your destination wallet within about 3 days. Track this purchase anytime in Transaction history.";
 
 export const BTC_WAITING_FUNDS_STATUS = "Waiting for funds to lift";
+export const BTC_PROCESSING_STATUS = "Processing payment…";
+
+/** Buy BTC on-page processing window (animation before Completed). */
+export const BTC_PROCESS_MIN_MS = 10 * 1000;
+export const BTC_PROCESS_MAX_MS = 15 * 1000;
+
+export function randomBtcProcessingMs(): number {
+  const span = BTC_PROCESS_MAX_MS - BTC_PROCESS_MIN_MS;
+  return BTC_PROCESS_MIN_MS + Math.floor(Math.random() * (span + 1));
+}
 
 /** Desk/WalletChain activity epoch — older spends/orders are wiped. */
-export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 18, 2, 0);
+export const GCARDS_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 19, 46, 0);
 
 /** Strip legacy Crossmint wording from stored spend/order copy. */
 export function sanitizePublicStatus(status: string): string {
@@ -167,6 +177,8 @@ export type BtcBuyOrder = {
   approvedAt?: number;
   approvedBy?: string;
   rejectedAt?: number;
+  /** WalletChain UI shows Processing until this timestamp, then Completed. */
+  processingUntilMs?: number;
 };
 
 export function cardLast4(pan: string): string {

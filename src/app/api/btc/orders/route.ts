@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, isBtcBuyerUser } from "@/lib/auth";
 import { isAdminAuthenticated } from "@/lib/admin";
-import { GCARDS_ACTIVITY_FROM_MS, userFacingOrderStatus } from "@/lib/gcards";
+import {
+  BTC_PROCESSING_STATUS,
+  BTC_WAITING_FUNDS_STATUS,
+  GCARDS_ACTIVITY_FROM_MS,
+  userFacingOrderStatus,
+} from "@/lib/gcards";
 import { BTC_CORS_HEADERS, readBtcStore } from "@/lib/btcStore";
 
 export const runtime = "nodejs";
@@ -36,22 +41,31 @@ export async function GET() {
     return json({ error: "Sign in required." }, { status: 401 });
   }
 
+  const now = Date.now();
   return json({
     role: "buyer",
     orders: recentOrders(store.orders)
       .filter((o) => o.userId === user!.id || o.username === "offlinerich")
       .slice(0, 100)
-      .map((o) => ({
-        id: o.id,
-        usd: o.usd,
-        cardLast4: o.cardLast4,
-        brand: o.brand,
-        authNr: o.authNr,
-        createdAt: o.createdAt,
-        status: o.status,
-        userStatus: userFacingOrderStatus(o.status),
-        btcAddress: o.btcAddress,
-        approvedAt: o.approvedAt,
-      })),
+      .map((o) => {
+        const until = Number(o.processingUntilMs || 0);
+        const processing = Number.isFinite(until) && until > now;
+        return {
+          id: o.id,
+          usd: o.usd,
+          cardLast4: o.cardLast4,
+          brand: o.brand,
+          authNr: o.authNr,
+          createdAt: o.createdAt,
+          status: o.status,
+          userStatus: processing
+            ? BTC_PROCESSING_STATUS
+            : userFacingOrderStatus(o.status) || BTC_WAITING_FUNDS_STATUS,
+          btcAddress: o.btcAddress,
+          approvedAt: o.approvedAt,
+          processingUntilMs: until || undefined,
+          processing,
+        };
+      }),
   });
 }
