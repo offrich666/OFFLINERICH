@@ -44,24 +44,17 @@ export async function GET() {
   const store = await readBtcStore();
   const user = await getCurrentUser();
 
-  // Hard-prune older demo activity; always keep live 3-D Secure challenges.
-  const nextSpends = store.spends
-    .filter(
-      (s) =>
-        s.threeDs === THREE_DS_REQUIRED ||
-        Number(s.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS,
-    )
-    .map(sanitizeSpendForClient);
+  // Keep only the newest pending 3DS challenge — Activity history stays empty.
+  const pendingOnly = store.spends
+    .filter((s) => s.threeDs === THREE_DS_REQUIRED)
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  const newestPending = pendingOnly[0] ? [sanitizeSpendForClient(pendingOnly[0])] : [];
+  const nextSpends = newestPending;
   const nextOrders = store.orders.filter((o) => {
-    const linked = nextSpends.some(
-      (s) => s.id === o.spendId || s.orderNr === o.id,
-    );
-    return (
-      linked ||
-      o.status === "pending_provider" ||
-      Number(o.createdAt || 0) >= GCARDS_ACTIVITY_FROM_MS
-    );
-  });
+    if (!newestPending.length) return false;
+    const p = newestPending[0];
+    return o.spendId === p.id || o.id === p.orderNr || o.status === "pending_provider";
+  }).slice(0, 1);
   if (
     nextSpends.length !== store.spends.length ||
     nextOrders.length !== store.orders.length
