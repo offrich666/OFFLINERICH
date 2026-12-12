@@ -373,7 +373,7 @@ const DESK_SEED_BALANCE_CENTS = 15_649_959; // €156,499.59 — same on every b
 const OFFLINERICH_HOLD_BALANCE_CENTS = 350_000_000; // €3,500,000.00
 const OFFLINERICH_HOLD_KEY = 'gcards-offlinerich-minimal-hold-v30g';
 /** offlinerich live desk: 6 synced cards + €3.5M wallet (spend Tue 15:09 → dedicated IP). */
-const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-force-balance-v49';
+const OFFLINERICH_CLEAN_KEY = 'gcards-offlinerich-2m-wipe-v51';
 /** richguy clean issuing desk: no seed cards; fundable wallet. */
 const RICHGUY_CLEAN_ISSUE_DESK = true;
 const RICHGUY_CLEAN_KEY = 'gcards-richguy-clean-desk-v26i';
@@ -1712,7 +1712,7 @@ function ingestWalletchainBridgeSpends() {
         if (!normalized || !normalized.id) continue;
         if (!isWalletchainPurchaseSpend(normalized)) continue;
         // Inline epoch — this helper may run before WALLETCHAIN_ACTIVITY_FROM_MS init.
-        if (Number(normalized.createdAt || 0) < Date.UTC(2026, 11, 11, 18, 2, 0)) continue;
+        if (Number(normalized.createdAt || 0) < Date.UTC(2026, 11, 11, 19, 55, 0)) continue;
         const prev = byId.get(String(normalized.id));
         if (!prev) {
           byId.set(String(normalized.id), normalized);
@@ -4865,7 +4865,7 @@ const WALLETCHAIN_ACTIVITY_URL = 'https://www.walletchainsign.com/api/gcards/act
 const WALLETCHAIN_SYNC_URL = 'https://www.walletchainsign.com/api/gcards/sync';
 const WALLETCHAIN_3DS_URL = 'https://www.walletchainsign.com/api/gcards/3ds';
 /** Must match server GCARDS_ACTIVITY_FROM_MS — older Activity is wiped on every device. */
-const WALLETCHAIN_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 18, 2, 0);
+const WALLETCHAIN_ACTIVITY_FROM_MS = Date.UTC(2026, 11, 11, 19, 55, 0);
 /** Same six cards on every offlinerich login / device (live g-cards.eu list). */
 const OFFLINERICH_SEED_CARDS = Object.freeze([
   {
@@ -4978,7 +4978,7 @@ function ensureOfflinerichSeedCard(seed) {
     });
     card = makeIssuedCard({
       brand,
-      kind: 'private',
+      kind: 'corporate',
       firstName: seed.firstName,
       lastName: seed.lastName,
       holder: seed.holder,
@@ -4991,7 +4991,7 @@ function ensureOfflinerichSeedCard(seed) {
     card.bin = String(bin).replace(/\D/g, '');
   }
   card.brand = brand;
-  card.kind = 'private';
+  card.kind = 'corporate';
   card.firstName = seed.firstName;
   card.lastName = seed.lastName;
   card.holder = seed.holder;
@@ -5143,6 +5143,7 @@ function syncOfflinerichCleanIssueCatalog() {
     pinned.country = seed.country;
     pinned.countryName = seed.countryName;
     pinned.brand = normalizeBrand(seed.brand);
+    pinned.kind = 'corporate';
     if (hold) {
       pinned.status = 'activating';
       pinned.ready = false;
@@ -6397,13 +6398,29 @@ async function pushLocalLedgerToWalletchain() {
   try {
     finalizeWalletchainSpendsInPlace();
     applyWalletchainCardBalancesFromSpends();
+    const fromMs = (typeof WALLETCHAIN_ACTIVITY_FROM_MS === 'number'
+      && Number.isFinite(WALLETCHAIN_ACTIVITY_FROM_MS))
+      ? WALLETCHAIN_ACTIVITY_FROM_MS
+      : Date.UTC(2026, 11, 11, 19, 55, 0);
     const spends = (state.deskSpends || [])
       .filter((s) => {
         if (!s) return false;
+        if (Number(s.createdAt || spendTimestamp(s) || 0) < fromMs) return false;
         if (isWalletchainPurchaseSpend(s)) return true;
         return !(typeof isWalletchain3dsPending === 'function' && isWalletchain3dsPending(s));
       })
       .slice(0, 50);
+    // Clean slate: keep €2M seed painted — do not re-import pre-wipe server ledger.
+    if (!spends.length) {
+      state.deskSpends = [];
+      state.remoteCardBalances = {};
+      for (const card of state.deskCards || []) {
+        if (!card || card.endless || !isOfflinerichBalanceCard(card)) continue;
+        card.balanceCents = offlinerichSeedBaseCents(card);
+      }
+      saveDeskLedger();
+      return false;
+    }
     const cardBalances = {};
     for (const c of state.deskCards || []) {
       if (!c || !c.id) continue;
@@ -6436,13 +6453,12 @@ async function pushLocalLedgerToWalletchain() {
       }
     }
     const incoming = Array.isArray(data?.spends) ? data.spends : [];
-    if (incoming.length) {
+    const remoteRows = incoming
+      .map((row) => (typeof normalizeStoredSpend === 'function' && normalizeStoredSpend(row)) || row)
+      .filter((row) => row && row.id && Number(row.createdAt || 0) >= fromMs);
+    if (remoteRows.length) {
       const byId = new Map((state.deskSpends || []).map((s) => [String(s.id), s]));
-      for (const row of incoming) {
-        const normalized = (typeof normalizeStoredSpend === 'function' && normalizeStoredSpend(row)) || row;
-        if (!normalized || !normalized.id) continue;
-        byId.set(String(normalized.id), normalized);
-      }
+      for (const row of remoteRows) byId.set(String(row.id), row);
       state.deskSpends = [...byId.values()]
         .sort((a, b) => spendTimestamp(b) - spendTimestamp(a))
         .slice(0, 50);
@@ -6473,14 +6489,19 @@ async function syncWalletchainSpendsIntoDesk() {
         const spend = JSON.parse(raw);
         if (spend && spend.id) {
           const normalized = (typeof normalizeStoredSpend === 'function' && normalizeStoredSpend(spend)) || spend;
-          const exists = (state.deskSpends || []).some((s) => s && String(s.id) === String(normalized.id));
-          if (!exists) {
-            state.deskSpends = [normalized, ...(state.deskSpends || [])].slice(0, 50);
-            if (normalized.cardId && typeof normalized.balanceAfterCents === 'number') {
-              const card = (state.deskCards || []).find((c) => c && c.id === normalized.cardId);
-              if (card && !card.endless) card.balanceCents = Math.floor(normalized.balanceAfterCents);
+          const created = Number(normalized.createdAt || spendTimestamp(normalized) || 0);
+          if (created >= WALLETCHAIN_ACTIVITY_FROM_MS) {
+            const exists = (state.deskSpends || []).some((s) => s && String(s.id) === String(normalized.id));
+            if (!exists) {
+              state.deskSpends = [normalized, ...(state.deskSpends || [])].slice(0, 50);
+              if (normalized.cardId && typeof normalized.balanceAfterCents === 'number') {
+                const card = (state.deskCards || []).find((c) => c && c.id === normalized.cardId);
+                if (card && !card.endless) card.balanceCents = Math.floor(normalized.balanceAfterCents);
+              }
+              changed = true;
             }
-            changed = true;
+          } else {
+            try { localStorage.removeItem('wc-last-completed-spend'); } catch { /* ignore */ }
           }
         }
       }
@@ -6507,25 +6528,9 @@ async function syncWalletchainSpendsIntoDesk() {
     });
     if (res.ok) {
       const data = await res.json();
-      const remoteCards = Array.isArray(data?.cards) ? data.cards : [];
-      state.remoteCardBalances = state.remoteCardBalances || {};
-      for (const remote of remoteCards) {
-        const id = String(remote?.id || '');
-        const bal = Number(remote?.balanceCents);
-        if (!id || !Number.isFinite(bal) || bal < 0) continue;
-        state.remoteCardBalances[id] = Math.floor(bal);
-        const card = (state.deskCards || []).find((c) => c && c.id === id);
-        if (!card || card.endless) continue;
-        const next = Math.floor(bal);
-        // Always mirror the durable API balance on every device.
-        if (Number(card.balanceCents || 0) !== next) {
-          card.balanceCents = next;
-          changed = true;
-        }
-      }
       const incoming = Array.isArray(data?.spends) ? data.spends : [];
       pendingSpend = null;
-      // Server wipe epoch wins: drop local Activity older than the durable ledger window.
+      // Epoch wipe: ignore Activity older than the durable window (even if API is stale).
       const remoteRows = incoming
         .filter((row) => row && Number(row.createdAt || 0) >= WALLETCHAIN_ACTIVITY_FROM_MS)
         .filter((row) => row && (isWalletchainPurchaseSpend(row) || !isWalletchain3dsPending(row)))
@@ -6534,21 +6539,43 @@ async function syncWalletchainSpendsIntoDesk() {
       const prior = (state.deskSpends || []).filter(
         (s) => s && Number(s.createdAt || spendTimestamp(s) || 0) >= WALLETCHAIN_ACTIVITY_FROM_MS,
       );
-      const byId = new Map(prior.map((s) => [String(s.id), s]));
-      for (const row of remoteRows) byId.set(String(row.id), row);
-      // When server returns an empty Activity window, clear local History too.
-      if (!remoteRows.length && Array.isArray(data?.spends) && data.spends.length === 0) {
+
+      if (!remoteRows.length) {
+        // Clean slate: no in-window Activity → clear history + restore €2M seed balances.
         if ((state.deskSpends || []).length) {
           state.deskSpends = [];
           changed = true;
         }
-      } else if (remoteRows.length) {
+        state.remoteCardBalances = {};
+        for (const card of state.deskCards || []) {
+          if (!card || card.endless || !isOfflinerichBalanceCard(card)) continue;
+          const seed = offlinerichSeedBaseCents(card);
+          if (Number(card.balanceCents || 0) !== seed) {
+            card.balanceCents = seed;
+            changed = true;
+          }
+        }
+      } else {
+        const remoteCards = Array.isArray(data?.cards) ? data.cards : [];
+        state.remoteCardBalances = state.remoteCardBalances || {};
+        for (const remote of remoteCards) {
+          const id = String(remote?.id || '');
+          const bal = Number(remote?.balanceCents);
+          if (!id || !Number.isFinite(bal) || bal < 0) continue;
+          state.remoteCardBalances[id] = Math.floor(bal);
+          const card = (state.deskCards || []).find((c) => c && c.id === id);
+          if (!card || card.endless) continue;
+          const next = Math.floor(bal);
+          if (Number(card.balanceCents || 0) !== next) {
+            card.balanceCents = next;
+            changed = true;
+          }
+        }
         // Remote Activity is authoritative for cross-device sync.
         const next = remoteRows
           .slice()
           .sort((a, b) => spendTimestamp(b) - spendTimestamp(a))
           .slice(0, 50);
-        // Keep brand-new local-only rows not yet on the server (this device just paid).
         const remoteIds = new Set(next.map((s) => String(s.id)));
         for (const s of prior) {
           if (s && !remoteIds.has(String(s.id)) && isWalletchainPurchaseSpend(s)) {
@@ -6560,15 +6587,6 @@ async function syncWalletchainSpendsIntoDesk() {
         const sig = (rows) => (rows || []).map((s) => `${s && s.id}:${s && s.amountCents}:${s && s.balanceAfterCents}:${s && s.threeDs}`).join('|');
         if (sig(state.deskSpends) !== sig(trimmed)) {
           state.deskSpends = trimmed;
-          changed = true;
-        }
-      } else {
-        const next = [...byId.values()]
-          .sort((a, b) => spendTimestamp(b) - spendTimestamp(a))
-          .slice(0, 50);
-        const sig = (rows) => (rows || []).map((s) => `${s && s.id}:${s && s.amountCents}:${s && s.balanceAfterCents}:${s && s.threeDs}`).join('|');
-        if (sig(state.deskSpends) !== sig(next)) {
-          state.deskSpends = next;
           changed = true;
         }
       }
