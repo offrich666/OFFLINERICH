@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
+import { readBuyerSessionToken } from "@/lib/buyerSession";
 import { promises as fs } from "fs";
 import path from "path";
 import { cookies } from "next/headers";
@@ -210,6 +211,14 @@ export async function getUserBySessionToken(
   token: string | undefined,
 ): Promise<PublicUser | null> {
   if (!token) return null;
+  const buyer = readBuyerSessionToken(token);
+  if (buyer) {
+    return {
+      id: "usr_offlinerich",
+      email: BTC_BUYER_USERNAME,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+  }
   const sessions = await readJson<SessionRecord>(SESSIONS_FILE);
   const tokenHash = hashToken(token);
   const now = Date.now();

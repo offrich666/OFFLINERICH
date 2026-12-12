@@ -7,6 +7,7 @@ import {
   type GCardsIssuedCard,
   type GCardsSpendActivity,
 } from "@/lib/gcards";
+import { mergeLedger } from "@/lib/ledgerMerge";
 
 export type BtcStoreShape = {
   spends: GCardsSpendActivity[];
@@ -229,11 +230,21 @@ export async function readBtcStore(): Promise<BtcStoreShape> {
 }
 
 export async function writeBtcStore(store: BtcStoreShape) {
-  const next = normalizeStore(store);
-  remember(next);
+  const incoming = normalizeStore(store);
 
-  // Serialize durable writes so concurrent pays don't clobber each other.
+  // Re-read inside the write lock and union spends so a stale GET cannot
+  // erase a payment that another instance just saved.
   writeChain = writeChain.then(async () => {
+    const latest =
+      (await readStripeStore()) ||
+      (await readFileStore()) ||
+      normalizeStore({
+        spends: [...memoryStore.spends],
+        orders: [...memoryStore.orders],
+        cardBalances: { ...memoryStore.cardBalances },
+      });
+    const next = mergeLedger(latest, incoming);
+    remember(next);
     await writeFileStore(next);
     await writeStripeStore(next);
   });
