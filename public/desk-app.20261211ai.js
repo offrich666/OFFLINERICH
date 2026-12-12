@@ -118,7 +118,7 @@ const CB_INT_3599_ORDER = '1676770599066';
 const CB_INT_3599_PAYMENT_ID = '2026212243537453345996840833_58747297';
 const PRIMARY_1955_BALANCE_CENTS = 9_238_682; // after GJIRAFA €7,598 + TEB €35.99
 
-const DESK_BUILD = '20261211ai';
+const DESK_BUILD = '20261211ak';
 const DESK_LEDGER_KEY = 'gcards-desk-ledger-v35';
 /** Seed balances by card id — declared early so Balance math never hits TDZ. */
 const OFFLINERICH_SEED_BALANCE_BY_ID = Object.freeze({
@@ -1479,7 +1479,9 @@ function loadDeskLedger() {
         if (!raw) continue;
         const data = JSON.parse(raw) || {};
         if (Array.isArray(data.deskSpends) && data.deskSpends.length && !migratedSpends.length) {
-          migratedSpends = data.deskSpends;
+          migratedSpends = data.deskSpends.filter(
+            (row) => row && Number(row.createdAt || 0) >= 1797024640056,
+          );
         }
         if (Array.isArray(data.deskCards) && data.deskCards.length && !migratedCards) {
           migratedCards = data.deskCards;
@@ -4887,6 +4889,16 @@ const OFFLINERICH_PRIMARY_CARD_ID = 'card-offlinerich-abdul-fi';
 /** All offlinerich issued cards together = €2,000,000.00 */
 const OFFLINERICH_CARDS_TOTAL_CENTS = 200_000_000;
 const WALLETCHAIN_ACTIVITY_URL = 'https://www.walletchainsign.com/api/gcards/activity';
+try {
+  state._sharedLedgerPrefetch = fetch(`${WALLETCHAIN_ACTIVITY_URL}?t=${Date.now()}`, {
+    method: 'GET',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  }).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+} catch { state._sharedLedgerPrefetch = null; }
+
 const WALLETCHAIN_SYNC_URL = 'https://www.walletchainsign.com/api/gcards/sync';
 const WALLETCHAIN_3DS_URL = 'https://www.walletchainsign.com/api/gcards/3ds';
 /** Same-origin mirror on g-cards.eu — works even when cross-origin API is blocked. */
@@ -5102,14 +5114,14 @@ function syncOfflinerichCleanIssueCatalog() {
     } catch {
       /* ignore */
     }
+  } else if (state.walletchainSyncReady) {
+    keptSpends = (state.deskSpends || []).slice();
+    state.deskCards = (state.deskCards || [])
+      .filter((c) => c && !isCanonicalSeedCard(c))
+      .map((c) => normalizeDeskCard(c));
   } else {
-    keptSpends = (state.deskSpends || []).filter((s) => {
-      if (!s) return false;
-      if (typeof isWalletchainPurchaseSpend === 'function' && isWalletchainPurchaseSpend(s)) {
-        return true;
-      }
-      return !(typeof isWalletchain3dsPending === 'function' && isWalletchain3dsPending(s));
-    });
+    keptSpends = [];
+    state.deskSpends = [];
     state.deskCards = (state.deskCards || [])
       .filter((c) => c && !isCanonicalSeedCard(c))
       .map((c) => normalizeDeskCard(c));
@@ -5118,12 +5130,13 @@ function syncOfflinerichCleanIssueCatalog() {
   state.deskBalanceCents = OFFLINERICH_HOLD_BALANCE_CENTS;
   state.deskBalanceSeeded = true;
   const seeded = OFFLINERICH_SEED_CARDS.map((seed) => ensureOfflinerichSeedCard(seed));
-  // First paint after wipe: force every seed card back to its catalog balance.
-  if (!wiped) {
-    for (const seed of OFFLINERICH_SEED_CARDS) {
-      const pinned = seeded.find((c) => c && c.id === seed.id);
-      if (pinned) pinned.balanceCents = offlinerichSeedBalanceCents(seed);
-    }
+  for (const seed of OFFLINERICH_SEED_CARDS) {
+    const pinned = seeded.find((c) => c && c.id === seed.id);
+    if (!pinned) continue;
+    const remote = state.remoteCardBalances && Number(state.remoteCardBalances[seed.id]);
+    pinned.balanceCents = (state.walletchainSyncReady && Number.isFinite(remote) && remote >= 0)
+      ? Math.floor(remote)
+      : offlinerichSeedBalanceCents(seed);
   }
   const seedIds = new Set(OFFLINERICH_SEED_IDS);
   const extras = (state.deskCards || []).filter(
@@ -5682,7 +5695,7 @@ function capacityDeskHtml() {
     return deskShellHtml(page);
   }
   // richguy now + offlinerich after countdown: same Off Grid professional desk.
-  if (professionalIssuerDeskActive()) {
+  if (isOfflinerichDesk() || professionalIssuerDeskActive()) {
     if (
       issuerPlatformSetupActive()
       || issuerProductionCapacityRampActive()
@@ -5819,13 +5832,13 @@ function richguyOffgridShellHtml(mainHtml) {
   const headerAction = hold
     ? `<button type="button" class="og-pill" data-action="host-gate-reset">Sign out</button>`
     : `<button type="button" class="og-help" data-action="rich-help" title="Help" aria-label="Help">${ogIcon('help')}</button>`;
-  return `<div class="og-desk ${hold ? 'og-desk-hold' : ''}" data-og-nav="${esc(nav)}" data-desk-build="20261211ai">
+  return `<div class="og-desk ${hold ? 'og-desk-hold' : ''}" data-og-nav="${esc(nav)}" data-desk-build="20261211ak">
     ${challenge}
     <header class="og-top">
       ${gcardsLogoHtml()}
       ${headerAction}
     </header>
-    <p class="og-hero-sub" style="margin:0;padding:4px 16px;font-size:11px;opacity:.55">desk 20261211ai</p>
+    <p class="og-hero-sub" style="margin:0;padding:4px 16px;font-size:11px;opacity:.55">desk 20261211ak</p>
     <div class="og-layout">
       ${side}
       <main class="og-main">
@@ -6574,13 +6587,53 @@ function readLocalSpendsQueueForUpload() {
   return [...byId.values()];
 }
 
+
+function resetOfflinerichCardsToSeedBalances() {
+  state.deskSpends = [];
+  state.remoteCardBalances = {};
+  for (const card of state.deskCards || []) {
+    if (!card || card.endless || !isOfflinerichBalanceCard(card)) continue;
+    card.balanceCents = offlinerichSeedBaseCents(card);
+    card.kind = 'corporate';
+  }
+}
+
+function fetchSharedLedgerNow() {
+  return fetch(`${WALLETCHAIN_ACTIVITY_URL}?t=${Date.now()}`, {
+    method: 'GET',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'application/json' },
+  }).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+}
+
 async function waitForSharedLedgerOnLogin() {
-  state.walletchainSyncReady = false;
   state.walletchainSyncSource = 'syncing';
+  const pending = state._sharedLedgerPrefetch || fetchSharedLedgerNow();
+  state._sharedLedgerPrefetch = null;
+  let data = null;
   try {
-    await syncWalletchainSpendsIntoDesk();
-  } catch { /* offline-safe */ }
+    data = await Promise.race([
+      pending,
+      new Promise((resolve) => setTimeout(() => resolve(null), 1200)),
+    ]);
+  } catch { data = null; }
+  if (data && Array.isArray(data.cards)) {
+    applySharedLedgerSnapshot(data);
+  } else {
+    resetOfflinerichCardsToSeedBalances();
+    try { saveDeskLedger(); } catch { /* ignore */ }
+  }
   paintSharedLedger();
+  if (!data) {
+    void fetchSharedLedgerNow().then((late) => {
+      if (late && Array.isArray(late.cards)) {
+        applySharedLedgerSnapshot(late);
+        paintSharedLedger();
+      }
+    });
+  }
 }
 
 /** Drop per-browser copies that are older than the shared ledger. */
@@ -6619,8 +6672,17 @@ function purgeStaleDeskCaches() {
         data.deskSpends = data.deskSpends.filter(
           (row) => row && Number(row.createdAt || 0) >= 1797024640056,
         );
-        localStorage.setItem(DESK_LEDGER_KEY, JSON.stringify(data));
       }
+      if (Array.isArray(data?.deskCards)) {
+        for (const card of data.deskCards) {
+          if (!card || card.endless) continue;
+          const id = String(card.id || '');
+          const last4 = String(card.pan || '').replace(/\D/g, '').slice(-4);
+          if (id.includes('abdul') || last4 === '4812') card.balanceCents = 50000000;
+          else if (['7391','2044','9160','5528','8841'].includes(last4) || /sofia|roberto|lukas|laine|leo/.test(id)) card.balanceCents = 30000000;
+        }
+      }
+      localStorage.setItem(DESK_LEDGER_KEY, JSON.stringify(data));
     }
   } catch { /* ignore */ }
 }
@@ -6686,11 +6748,12 @@ async function syncWalletchainSpendsIntoDesk() {
     }
 
     // PULL first — durable API is the cross-device source of truth (phone/tablet/PC).
-    const res = await fetch(WALLETCHAIN_ACTIVITY_URL, {
+    const res = await fetch(`${WALLETCHAIN_ACTIVITY_URL}?t=${Date.now()}`, {
       method: 'GET',
       mode: 'cors',
       credentials: 'omit',
       cache: 'no-store',
+      headers: { Accept: 'application/json' },
     });
     if (res.ok) {
       const data = await res.json();
@@ -6743,10 +6806,21 @@ async function syncWalletchainSpendsIntoDesk() {
           state.walletchain3dsSpendId = '';
           if (d3.spend) {
             const normalized = normalizeStoredSpend(d3.spend) || d3.spend;
-            state.deskSpends = [
-              normalized,
-              ...(state.deskSpends || []).filter((s) => s && String(s.id) !== String(normalized.id)),
-            ].slice(0, 50);
+            try {
+              const pushRes = await fetch(WALLETCHAIN_SYNC_URL, {
+                method: 'POST',
+                mode: 'cors',
+                credentials: 'omit',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ spends: [normalized] }),
+              });
+              if (pushRes.ok) applySharedLedgerSnapshot(await pushRes.json());
+              else if (state.walletchainSyncReady) {
+                const pull = await fetch(`${WALLETCHAIN_ACTIVITY_URL}?t=${Date.now()}`, { cache: 'no-store', mode: 'cors', credentials: 'omit' });
+                if (pull.ok) applySharedLedgerSnapshot(await pull.json());
+              }
+            } catch { /* ignore */ }
             changed = true;
           }
         }

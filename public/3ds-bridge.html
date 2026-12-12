@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <title>G Cards · 3-D Secure</title>
+  </head>
+  <body>
+    <p>Opening 3-D Secure…</p>
+    <script>
+      (function () {
+        var params = new URLSearchParams(location.search || "");
+        var token = String(params.get("3ds") || params.get("challenge") || "").trim();
+        if (token) {
+          try {
+            localStorage.setItem("wc-3ds-challenge", token);
+            sessionStorage.setItem("wc-3ds-challenge", token);
+          } catch (e) {}
+        }
+        var next =
+          "/desk/?v=20261211m&wipe=1" +
+          (token ? "&3ds=" + encodeURIComponent(token) : "");
+        location.replace(next);
+      })();
+    </script>
+  </body>
+</html>
