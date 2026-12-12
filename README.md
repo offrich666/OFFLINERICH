@@ -1,16 +1,12 @@
-# FaceForge Studio 1.0.0 - Windows installer
+# FaceForge Studio 1.0.0 - Download
 
-1. Download both parts (click each file, then the **Download raw file** button):
-   - `FaceForgeSetup.part0.bin`
-   - `FaceForgeSetup.part1.bin`
-2. Open **PowerShell** and run:
-   ```
-   cd "$HOME\Downloads"
-   cmd /c "copy /b FaceForgeSetup.part0.bin+FaceForgeSetup.part1.bin FaceForgeStudio-Setup-1.0.0.exe"
-   .\FaceForgeStudio-Setup-1.0.0.exe
-   ```
-3. Follow the setup wizard. A **FaceForge Studio** icon is added to your desktop.
+**[⬇ Download FaceForge Studio for Windows](https://github.com/offrich666/OFFLINERICH/raw/faceforge-download/FaceForgeStudio-Setup.zip)** (89 MB)
+
+1. Click the download link above.
+2. Open the downloaded **FaceForgeStudio-Setup.zip**.
+3. Double-click **FaceForgeStudio-Setup-1.0.0.exe** and follow the setup wizard.
+4. A **FaceForge Studio** icon appears on your desktop.
 
 If Windows shows "Windows protected your PC", click **More info → Run anyway**.
 
-SHA-256 of the joined installer: `32f52f2313b464d63a9f2e7e2e07028abed48482157dbe1b751f43e5d61872d7`
+Requires 64-bit Windows 10 or 11.
