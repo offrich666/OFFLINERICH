@@ -22,9 +22,11 @@ import {
   OFFLINERICH_CARDS,
   brandLabel,
   cardLast4,
+  formatCardMoney,
   formatUsdWhole,
   isValidBtcAddress,
   isValidBtcBuyUsd,
+  pickFundedCardId,
   randomBtcProcessingMs,
   sanitizePublicStatus,
   type BtcBuyOrder,
@@ -144,7 +146,14 @@ export function BuyBtcCheckout() {
 
   const usd = Number(String(amount).replace(/[$,\s]/g, ""));
   const amountOk = isValidBtcBuyUsd(usd);
-  const selected = cards.find((c) => c.id === cardId) || cards[0];
+  const needCents = Math.abs(Math.round((Number.isFinite(usd) ? usd : 0) * 100));
+  const funded = cards.find((c) => Math.floor(Number(c.balanceCents || 0)) >= needCents);
+  const selected = cards.find((c) => c.id === cardId) || funded || cards[0];
+
+  useEffect(() => {
+    const next = pickFundedCardId(cards, cardId, usd);
+    if (next && next !== cardId) setCardId(next);
+  }, [cards, cardId, usd]);
 
   const refreshOrders = useCallback(async () => {
     const res = await fetch("/api/btc/orders", { credentials: "include" });
@@ -279,6 +288,13 @@ export function BuyBtcCheckout() {
     }
     if (!selected) {
       setError("Select a card.");
+      return;
+    }
+    if (Math.floor(Number(selected.balanceCents || 0)) < needCents) {
+      const alt = funded ? ` ····${cardLast4(funded.pan)} still covers this amount.` : "";
+      setError(
+        `····${cardLast4(selected.pan)} does not have enough left.${alt}`,
+      );
       return;
     }
 
@@ -542,14 +558,33 @@ export function BuyBtcCheckout() {
               <button
                 key={c.id}
                 type="button"
-                className={`btc-card${c.id === cardId ? " active" : ""}`}
-                onClick={() => setCardId(c.id)}
+                className={`btc-card${c.id === cardId ? " active" : ""}${
+                  Math.floor(Number(c.balanceCents || 0)) < needCents ? " is-short" : ""
+                }`}
+                onClick={() => {
+                  if (Math.floor(Number(c.balanceCents || 0)) < needCents) {
+                    setError(
+                      `····${cardLast4(c.pan)} has ${formatCardMoney(
+                        Math.floor(Number(c.balanceCents || 0)),
+                        c.currency === "USD" ? "USD" : "EUR",
+                      )} left. Choose a card that covers ${formatUsdWhole(usd)}.`,
+                    );
+                    return;
+                  }
+                  setError("");
+                  setCardId(c.id);
+                }}
               >
                 <span className="btc-card-brand">{brandLabel(c.brand)}</span>
                 <span>
                   <div className="btc-card-pan">···· {cardLast4(c.pan)}</div>
                 </span>
-                <span className="btc-card-sub">G Cards</span>
+                <span className="btc-card-sub">
+                  {formatCardMoney(
+                    Math.floor(Number(c.balanceCents || 0)),
+                    c.currency === "USD" ? "USD" : "EUR",
+                  )}
+                </span>
               </button>
             ))}
           </div>
@@ -559,7 +594,7 @@ export function BuyBtcCheckout() {
           <button
             type="button"
             className="primary-cta"
-            disabled={busy || !amountOk}
+            disabled={busy || !amountOk || !funded}
             onClick={() => void onBuy()}
           >
             {busy
