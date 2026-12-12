@@ -236,6 +236,21 @@ export function isValidBtcBuyUsd(usd: number): boolean {
   return Number.isFinite(usd) && usd >= BTC_BUY_MIN_USD && usd <= BTC_BUY_MAX_USD;
 }
 
+/** Keep the selected card when it can cover the charge; otherwise the first card that can. */
+export function pickFundedCardId(
+  cards: Array<{ id: string; balanceCents?: number }>,
+  currentId: string,
+  usd: number,
+): string {
+  const need = Math.abs(Math.round(Number(usd) * 100));
+  const enough = (card: { balanceCents?: number }) =>
+    Math.floor(Number(card.balanceCents || 0)) >= need;
+  const current = cards.find((card) => card.id === currentId);
+  if (current && enough(current)) return current.id;
+  const next = cards.find(enough);
+  return next?.id || current?.id || cards[0]?.id || currentId;
+}
+
 export function isValidBtcAddress(address: string): boolean {
   return /^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/i.test(address.trim());
 }

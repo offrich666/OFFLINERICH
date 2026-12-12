@@ -286,7 +286,13 @@ export async function POST(req: Request) {
     0,
     200,
   );
-  await writeBtcStore(store);
+  const saved = await writeBtcStore(store);
+  if (!saved) {
+    return json(
+      { error: "Payment could not be saved. Try again." },
+      { status: 503 },
+    );
+  }
 
   const liveCards = liveCardsFromStore(store).map((c) => ({
     id: c.id,

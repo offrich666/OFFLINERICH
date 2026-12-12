@@ -1326,6 +1326,10 @@ html.onramp-active .onramp-embed iframe {
   border-color: var(--gold);
 }
 
+.btc-card.is-short {
+  opacity: 0.55;
+}
+
 .btc-card-brand {
   font-size: 0.72rem;
   letter-spacing: 0.08em;

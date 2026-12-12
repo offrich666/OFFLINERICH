@@ -7,7 +7,7 @@ import {
   type GCardsIssuedCard,
   type GCardsSpendActivity,
 } from "@/lib/gcards";
-import { mergeLedger } from "@/lib/ledgerMerge";
+import { ledgerStorageJson, mergeLedger } from "@/lib/ledgerMerge";
 
 export type BtcStoreShape = {
   spends: GCardsSpendActivity[];
@@ -63,8 +63,24 @@ function normalizeStore(parsed: Partial<BtcStoreShape> | null): BtcStoreShape {
       cardBalances[card.id] = Math.floor(n);
     }
   }
+  const spends = (Array.isArray(parsed?.spends) ? parsed!.spends! : []).map((row) => {
+    const createdAt = Number(row?.createdAt || 0);
+    const whenIso =
+      row?.whenIso || (createdAt > 0 ? new Date(createdAt).toISOString() : "");
+    return {
+      ...row,
+      when: row?.when || whenIso,
+      whenIso,
+      merchant: row?.merchant || "WalletChain",
+      source: row?.source || "walletchain",
+      kind: row?.kind || "purchase",
+      status: row?.status || "Completed",
+      asset: row?.asset || "BTC",
+      username: row?.username || "offlinerich",
+    };
+  });
   return {
-    spends: Array.isArray(parsed?.spends) ? parsed!.spends! : [],
+    spends,
     orders: Array.isArray(parsed?.orders) ? parsed!.orders! : [],
     cardBalances,
   };
@@ -174,11 +190,7 @@ async function writeStripeStore(store: BtcStoreShape): Promise<boolean> {
   try {
     const customer = await ensureLedgerCustomer(stripe);
     if (!customer || customer.deleted) return false;
-    const json = JSON.stringify({
-      spends: store.spends,
-      orders: store.orders,
-      cardBalances: store.cardBalances,
-    });
+    const json = ledgerStorageJson(store);
     if (json.length > META_CHUNK * 48) {
       console.error("[btcStore] ledger too large for Stripe metadata", json.length);
       return false;
@@ -229,8 +241,9 @@ export async function readBtcStore(): Promise<BtcStoreShape> {
   return fromMemory;
 }
 
-export async function writeBtcStore(store: BtcStoreShape) {
+export async function writeBtcStore(store: BtcStoreShape): Promise<boolean> {
   const incoming = normalizeStore(store);
+  let saved = true;
 
   // Re-read inside the write lock and union spends so a stale GET cannot
   // erase a payment that another instance just saved.
@@ -246,9 +259,11 @@ export async function writeBtcStore(store: BtcStoreShape) {
     const next = mergeLedger(latest, incoming);
     remember(next);
     await writeFileStore(next);
-    await writeStripeStore(next);
+    const stripeOk = await writeStripeStore(next);
+    if (process.env.STRIPE_SECRET_KEY && !stripeOk) saved = false;
   });
   await writeChain;
+  return saved;
 }
 
 export function liveCardsFromStore(

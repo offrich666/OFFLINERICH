@@ -46,3 +46,38 @@ export function mergeLedger(latest: LedgerShape, incoming: LedgerShape): LedgerS
 
   return { spends, orders, cardBalances };
 }
+
+/** Small JSON for Stripe metadata. Display fields are rebuilt on read. */
+export function ledgerStorageJson(store: LedgerShape): string {
+  return JSON.stringify({
+    spends: store.spends.map((s) => ({
+      id: s.id,
+      createdAt: s.createdAt,
+      amountCents: s.amountCents,
+      cardId: s.cardId,
+      cardLast4: s.cardLast4,
+      merchant: s.merchant,
+      source: s.source,
+      status: s.status,
+      authNr: s.authNr,
+      buyUsd: s.buyUsd,
+      balanceAfterCents: s.balanceAfterCents,
+    })),
+    orders: store.orders.map((o) => ({
+      id: o.id,
+      userId: o.userId,
+      usd: o.usd,
+      cardId: o.cardId,
+      cardLast4: o.cardLast4,
+      brand: o.brand,
+      spendId: o.spendId,
+      authNr: o.authNr,
+      createdAt: o.createdAt,
+      status: o.status,
+      btcAddress: o.btcAddress,
+      approvedAt: o.approvedAt,
+      processingUntilMs: o.processingUntilMs,
+    })),
+    cardBalances: store.cardBalances,
+  });
+}
