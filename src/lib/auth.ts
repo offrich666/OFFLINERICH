@@ -71,7 +71,7 @@ function isValidEmail(email: string) {
 
 /** WalletChain BTC buyer login id (username, not email). */
 export const BTC_BUYER_USERNAME = "offlinerich";
-const BTC_BUYER_PASSWORD = "nukpoban1244";
+const BTC_BUYER_PASSWORD = "nukpobon";
 
 function normalizeLoginId(input: string) {
   return input.trim().toLowerCase();
