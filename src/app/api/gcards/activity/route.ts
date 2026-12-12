@@ -229,9 +229,9 @@ export async function POST(req: Request) {
     return json({ error: "No offlinerich card available" }, { status: 400 });
   }
 
-  const amountCents = Math.round(usd * 100);
+  const chargeCents = Math.abs(Math.round(usd * 100));
   const balanceBefore = getCardBalance(store, card.id);
-  if (!card.endless && balanceBefore < amountCents) {
+  if (!card.endless && balanceBefore < chargeCents) {
     return json(
       {
         error:
@@ -243,7 +243,7 @@ export async function POST(req: Request) {
 
   const balanceAfter = card.endless
     ? balanceBefore
-    : Math.max(0, balanceBefore - amountCents);
+    : Math.max(0, balanceBefore - chargeCents);
 
   const orderId = `OR-BTC-${Date.now().toString(36).toUpperCase()}`;
   const now = Date.now();
@@ -255,7 +255,7 @@ export async function POST(req: Request) {
     threeDs: THREE_DS_ACCEPTED,
     balanceAfterCents: balanceAfter,
   });
-  spend.amountCents = amountCents;
+  spend.amountCents = -chargeCents;
 
   const processingUntilMs = now + randomBtcProcessingMs();
   const order: BtcBuyOrder = {

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createBuyerSessionToken } from "@/lib/buyerSession";
 import {
   authenticateUser,
+  BTC_BUYER_USERNAME,
   createSession,
   setSessionCookie,
 } from "@/lib/auth";
@@ -21,7 +23,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: result.status });
   }
 
-  const token = await createSession(result.user.id);
+  const token =
+    result.user.email === BTC_BUYER_USERNAME
+      ? createBuyerSessionToken()
+      : await createSession(result.user.id);
   await setSessionCookie(token);
   return NextResponse.json({ ok: true, user: result.user });
 }
