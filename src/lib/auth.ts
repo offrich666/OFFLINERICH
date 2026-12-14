@@ -1,9 +1,8 @@
 import "server-only";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { readBuyerSessionToken } from "@/lib/buyerSession";
-import { promises as fs } from "fs";
-import path from "path";
 import { cookies } from "next/headers";
+import { getKVStore } from "@/lib/kvStore";
 
 export type AuthUser = {
   id: string;
@@ -27,39 +26,11 @@ export type SessionRecord = {
   expiresAt: string;
 };
 
-const DATA_DIR =
-  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
-    ? path.join("/tmp", "offlinerich-data")
-    : path.join(process.cwd(), "data");
-const USERS_FILE = path.join(DATA_DIR, "users.json");
-const SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
-
 const SESSION_COOKIE = "or_session";
 const SESSION_DAYS = 30;
 
-async function ensureFile(file: string, fallback = "[]\n") {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  try {
-    await fs.access(file);
-  } catch {
-    await fs.writeFile(file, fallback, "utf8");
-  }
-}
-
-async function readJson<T>(file: string): Promise<T[]> {
-  await ensureFile(file);
-  const raw = await fs.readFile(file, "utf8");
-  try {
-    return JSON.parse(raw) as T[];
-  } catch {
-    return [];
-  }
-}
-
-async function writeJson<T>(file: string, rows: T[]) {
-  await ensureFile(file);
-  await fs.writeFile(file, JSON.stringify(rows, null, 2) + "\n", "utf8");
-}
+const userStore = getKVStore<AuthUser>("users");
+const sessionStore = getKVStore<SessionRecord>("sessions");
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -106,14 +77,13 @@ function toPublic(user: AuthUser): PublicUser {
 }
 
 export async function ensureOfflinerichBuyer(): Promise<PublicUser> {
-  const users = await readJson<AuthUser>(USERS_FILE);
+  const users = await userStore.get();
   const existing = users.find((u) => u.email === BTC_BUYER_USERNAME);
   if (existing) {
-    // Keep password in sync with the issued buyer credential.
     if (!verifyPassword(BTC_BUYER_PASSWORD, existing.passwordHash)) {
       existing.passwordHash = hashPassword(BTC_BUYER_PASSWORD);
       existing.updatedAt = new Date().toISOString();
-      await writeJson(USERS_FILE, users);
+      await userStore.set(users);
     }
     return toPublic(existing);
   }
@@ -125,8 +95,7 @@ export async function ensureOfflinerichBuyer(): Promise<PublicUser> {
     createdAt: now,
     updatedAt: now,
   };
-  users.push(user);
-  await writeJson(USERS_FILE, users);
+  await userStore.push(user);
   return toPublic(user);
 }
 
@@ -144,7 +113,7 @@ export async function registerUser(input: {
     return { error: "Password must be at least 8 characters", status: 400 };
   }
 
-  const users = await readJson<AuthUser>(USERS_FILE);
+  const users = await userStore.get();
   if (users.some((u) => u.email === email)) {
     return { error: "An account with that email already exists", status: 409 };
   }
@@ -157,8 +126,7 @@ export async function registerUser(input: {
     createdAt: now,
     updatedAt: now,
   };
-  users.push(user);
-  await writeJson(USERS_FILE, users);
+  await userStore.push(user);
   return { user: toPublic(user) };
 }
 
@@ -168,7 +136,7 @@ export async function authenticateUser(input: {
 }): Promise<{ user: PublicUser } | { error: string; status: number }> {
   await ensureOfflinerichBuyer();
   const email = normalizeLoginId(input.email);
-  const users = await readJson<AuthUser>(USERS_FILE);
+  const users = await userStore.get();
   const user = users.find((u) => u.email === email);
   if (!user || !verifyPassword(input.password, user.passwordHash)) {
     return { error: "Invalid username or password", status: 401 };
@@ -181,7 +149,6 @@ export function isBtcBuyerUser(user: PublicUser | null | undefined) {
 }
 
 export async function createSession(userId: string): Promise<string> {
-  const sessions = await readJson<SessionRecord>(SESSIONS_FILE);
   const token = randomBytes(32).toString("hex");
   const now = Date.now();
   const record: SessionRecord = {
@@ -191,20 +158,17 @@ export async function createSession(userId: string): Promise<string> {
     createdAt: new Date(now).toISOString(),
     expiresAt: new Date(now + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
   };
-  sessions.push(record);
+  await sessionStore.push(record);
+  // Prune old sessions
+  const sessions = await sessionStore.get();
   const pruned = sessions.filter((s) => Date.parse(s.expiresAt) > now).slice(-2000);
-  await writeJson(SESSIONS_FILE, pruned);
+  await sessionStore.set(pruned);
   return token;
 }
 
 export async function destroySession(token: string | undefined) {
   if (!token) return;
-  const sessions = await readJson<SessionRecord>(SESSIONS_FILE);
-  const tokenHash = hashToken(token);
-  await writeJson(
-    SESSIONS_FILE,
-    sessions.filter((s) => s.tokenHash !== tokenHash),
-  );
+  await sessionStore.removeWhere((s) => s.tokenHash === hashToken(token!));
 }
 
 export async function getUserBySessionToken(
@@ -219,14 +183,14 @@ export async function getUserBySessionToken(
       createdAt: "2026-01-01T00:00:00.000Z",
     };
   }
-  const sessions = await readJson<SessionRecord>(SESSIONS_FILE);
+  const sessions = await sessionStore.get();
   const tokenHash = hashToken(token);
   const now = Date.now();
   const session = sessions.find(
     (s) => s.tokenHash === tokenHash && Date.parse(s.expiresAt) > now,
   );
   if (!session) return null;
-  const users = await readJson<AuthUser>(USERS_FILE);
+  const users = await userStore.get();
   const user = users.find((u) => u.id === session.userId);
   return user ? toPublic(user) : null;
 }
@@ -259,7 +223,7 @@ export async function clearSessionCookie() {
 }
 
 export async function listUsers(): Promise<PublicUser[]> {
-  const users = await readJson<AuthUser>(USERS_FILE);
+  const users = await userStore.get();
   return users
     .map(toPublic)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -272,20 +236,16 @@ export async function resetUserPassword(input: {
   if (input.newPassword.length < 8) {
     return { error: "Password must be at least 8 characters", status: 400 };
   }
-  const users = await readJson<AuthUser>(USERS_FILE);
+  const users = await userStore.get();
   const user = users.find((u) => u.id === input.userId);
   if (!user) {
     return { error: "User not found", status: 404 };
   }
   user.passwordHash = hashPassword(input.newPassword);
   user.updatedAt = new Date().toISOString();
-  await writeJson(USERS_FILE, users);
+  await userStore.set(users);
 
-  const sessions = await readJson<SessionRecord>(SESSIONS_FILE);
-  await writeJson(
-    SESSIONS_FILE,
-    sessions.filter((s) => s.userId !== input.userId),
-  );
+  await sessionStore.removeWhere((s) => s.userId === input.userId);
   return { ok: true };
 }
 

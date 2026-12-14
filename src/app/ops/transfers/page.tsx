@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { listTransferOrders } from "@/lib/orders";
+import { listTransferOrders, getCrossmintSettlementInfo } from "@/lib/orders";
 import { MarkSentForm } from "@/components/MarkSentForm";
 
 type Props = {
@@ -41,6 +41,11 @@ export default async function OpsTransfersPage({ searchParams }: Props) {
             Easy card → <code>paid_pending_treasury</code>: fund treasury, send
             to <code>clientWallet</code>, mark sent.
           </p>
+          <p className="auth-note">
+            <strong>Crossmint Onramp:</strong> Funds settle in up to <strong>3 business days</strong>
+            {" "}from transaction date. Weekend transactions (Sat/Sun) push settlement further — e.g.,
+            {" "}a Saturday transaction lifts on Thursday. See the "Settlement" column below.
+          </p>
         </div>
 
         <div className="ops-table-wrap">
@@ -55,51 +60,89 @@ export default async function OpsTransfersPage({ searchParams }: Props) {
                   <th>Network / asset</th>
                   <th>Client wallet</th>
                   <th>Treasury (internal)</th>
+                  <th>Settlement</th>
                   <th>Notes</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o) => (
-                  <tr key={o.id}>
-                    <td>
-                      <code>{o.status}</code>
-                    </td>
-                    <td>
-                      {(o.amountCents / 100).toLocaleString("en-US", {
-                        style: "currency",
-                        currency: o.currency.toUpperCase(),
-                        maximumFractionDigits: 0,
-                      })}
-                    </td>
-                    <td>
-                      {o.network} / {o.asset}
-                    </td>
-                    <td>
-                      <code className="break">{o.clientWallet}</code>
-                    </td>
-                    <td>
-                      <code className="break">{o.treasuryWallet}</code>
-                    </td>
-                    <td className="ops-notes">
-                      {o.onrampSessionId ? (
-                        <div>
-                          <code className="break">{o.onrampSessionId}</code>
-                        </div>
-                      ) : null}
-                      {o.notes ? <span>{o.notes}</span> : null}
-                    </td>
-                    <td>
-                      {o.status === "sent_to_client" ? (
-                        <code className="break">{o.outboundTxHash}</code>
-                      ) : o.status === "awaiting_payment" ? (
-                        <span className="fineprint">Waiting for Onramp</span>
-                      ) : (
-                        <MarkSentForm orderId={o.id} opsKey={expected} />
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {orders.map((o) => {
+                  const settlementInfo = getCrossmintSettlementInfo(
+                    o.createdAt,
+                    o.crossmintSource || false,
+                  );
+                  const txDate = new Date(o.createdAt);
+                  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+                  const txDayName = dayNames[txDate.getUTCDay()];
+                  const txDateStr = `${monthNames[txDate.getUTCMonth()]} ${txDate.getUTCDate()}`;
+
+                  return (
+                    <tr key={o.id}>
+                      <td>
+                        <code>{o.status}</code>
+                        {o.crossmintSource ? (
+                          <span style={{ marginLeft: 6, color: "#d2b48c", fontSize: 11 }}>
+                            [Crossmint]
+                          </span>
+                        ) : null}
+                      </td>
+                      <td>
+                        {(o.amountCents / 100).toLocaleString("en-US", {
+                          style: "currency",
+                          currency: o.currency.toUpperCase(),
+                          maximumFractionDigits: 0,
+                        })}
+                      </td>
+                      <td>
+                        {o.network} / {o.asset}
+                      </td>
+                      <td>
+                        <code className="break">{o.clientWallet}</code>
+                      </td>
+                      <td>
+                        <code className="break">{o.treasuryWallet}</code>
+                      </td>
+                      <td>
+                        {settlementInfo ? (
+                          <div>
+                            <div style={{ fontWeight: 600, color: settlementInfo.isSettled ? "#7dcea0" : "#d2b48c" }}>
+                              {settlementInfo.statusText}
+                            </div>
+                            <div style={{ fontSize: 11, color: "#9aa3b2" }}>
+                              Made {txDayName} {txDateStr} · {settlementInfo.businessDaysElapsed}/{settlementInfo.businessDaysElapsed + settlementInfo.businessDaysRemaining} biz days
+                              {settlementInfo.businessDaysRemaining > 0 ? ` · ${settlementInfo.businessDaysRemaining} day(s) to go` : ""}
+                            </div>
+                            <div style={{ fontSize: 11, color: "#e35d6a" }}>
+                              Lifts: {settlementInfo.settlementDay} {settlementInfo.settlementDate}
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 11, color: "#6f7785" }}>
+                            Made {txDayName} {txDateStr}
+                          </div>
+                        )}
+                      </td>
+                      <td className="ops-notes">
+                        {o.onrampSessionId ? (
+                          <div>
+                            <code className="break">{o.onrampSessionId}</code>
+                          </div>
+                        ) : null}
+                        {o.notes ? <span>{o.notes}</span> : null}
+                      </td>
+                      <td>
+                        {o.status === "sent_to_client" ? (
+                          <code className="break">{o.outboundTxHash}</code>
+                        ) : o.status === "awaiting_payment" ? (
+                          <span className="fineprint">Waiting for Onramp</span>
+                        ) : (
+                          <MarkSentForm orderId={o.id} opsKey={expected} />
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
