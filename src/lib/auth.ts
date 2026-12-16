@@ -76,27 +76,48 @@ function toPublic(user: AuthUser): PublicUser {
   return { id: user.id, email: user.email, createdAt: user.createdAt };
 }
 
-export async function ensureOfflinerichBuyer(): Promise<PublicUser> {
-  const users = await userStore.get();
-  const existing = users.find((u) => u.email === BTC_BUYER_USERNAME);
-  if (existing) {
-    if (!verifyPassword(BTC_BUYER_PASSWORD, existing.passwordHash)) {
-      existing.passwordHash = hashPassword(BTC_BUYER_PASSWORD);
-      existing.updatedAt = new Date().toISOString();
-      await userStore.set(users);
-    }
-    return toPublic(existing);
-  }
-  const now = new Date().toISOString();
-  const user: AuthUser = {
-    id: `usr_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`,
+/** Stateless public buyer — never depends on Vercel KV. */
+export function offlinerichBuyerPublic(): PublicUser {
+  return {
+    id: "usr_offlinerich",
     email: BTC_BUYER_USERNAME,
-    passwordHash: hashPassword(BTC_BUYER_PASSWORD),
-    createdAt: now,
-    updatedAt: now,
+    createdAt: "2026-01-01T00:00:00.000Z",
   };
-  await userStore.push(user);
-  return toPublic(user);
+}
+
+function passwordEquals(input: string, expected: string) {
+  const a = Buffer.from(String(input));
+  const b = Buffer.from(String(expected));
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+export async function ensureOfflinerichBuyer(): Promise<PublicUser> {
+  // Prefer durable KV when configured; never fail login if KV is missing.
+  try {
+    const users = await userStore.get();
+    const existing = users.find((u) => u.email === BTC_BUYER_USERNAME);
+    if (existing) {
+      if (!verifyPassword(BTC_BUYER_PASSWORD, existing.passwordHash)) {
+        existing.passwordHash = hashPassword(BTC_BUYER_PASSWORD);
+        existing.updatedAt = new Date().toISOString();
+        await userStore.set(users);
+      }
+      return toPublic(existing);
+    }
+    const now = new Date().toISOString();
+    const user: AuthUser = {
+      id: `usr_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`,
+      email: BTC_BUYER_USERNAME,
+      passwordHash: hashPassword(BTC_BUYER_PASSWORD),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await userStore.push(user);
+    return toPublic(user);
+  } catch {
+    return offlinerichBuyerPublic();
+  }
 }
 
 export async function registerUser(input: {
@@ -134,14 +155,27 @@ export async function authenticateUser(input: {
   email: string;
   password: string;
 }): Promise<{ user: PublicUser } | { error: string; status: number }> {
-  await ensureOfflinerichBuyer();
   const email = normalizeLoginId(input.email);
-  const users = await userStore.get();
-  const user = users.find((u) => u.email === email);
-  if (!user || !verifyPassword(input.password, user.passwordHash)) {
-    return { error: "Invalid username or password", status: 401 };
+
+  // Buy BTC path must work without Vercel KV (production login was 500ing).
+  if (email === BTC_BUYER_USERNAME) {
+    if (!passwordEquals(input.password, BTC_BUYER_PASSWORD)) {
+      return { error: "Invalid username or password", status: 401 };
+    }
+    void ensureOfflinerichBuyer();
+    return { user: offlinerichBuyerPublic() };
   }
-  return { user: toPublic(user) };
+
+  try {
+    const users = await userStore.get();
+    const user = users.find((u) => u.email === email);
+    if (!user || !verifyPassword(input.password, user.passwordHash)) {
+      return { error: "Invalid username or password", status: 401 };
+    }
+    return { user: toPublic(user) };
+  } catch {
+    return { error: "Sign-in temporarily unavailable", status: 503 };
+  }
 }
 
 export function isBtcBuyerUser(user: PublicUser | null | undefined) {
@@ -177,11 +211,7 @@ export async function getUserBySessionToken(
   if (!token) return null;
   const buyer = readBuyerSessionToken(token);
   if (buyer) {
-    return {
-      id: "usr_offlinerich",
-      email: BTC_BUYER_USERNAME,
-      createdAt: "2026-01-01T00:00:00.000Z",
-    };
+    return offlinerichBuyerPublic();
   }
   const sessions = await sessionStore.get();
   const tokenHash = hashToken(token);

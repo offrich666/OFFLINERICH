@@ -15,6 +15,7 @@ import {
   BTC_PROCESS_MIN_MS,
   BTC_PROCESS_MAX_MS,
   BTC_PROCESSING_STATUS,
+  BTC_SUCCESS_STATUS,
   BTC_WAITING_FUNDS_STATUS,
   CROSSMINT_TERMS_LINK_LABEL,
   CROSSMINT_TERMS_URL,
@@ -24,6 +25,7 @@ import {
   cardLast4,
   formatCardMoney,
   formatUsdWhole,
+  isPostWipeTransaction,
   isValidBtcAddress,
   isValidBtcBuyUsd,
   pickFundedCardId,
@@ -84,8 +86,8 @@ const PROCESS_STEPS = [
   "Authorizing card",
   "Charging G Cards",
   "Confirming payment",
-  "Preparing BTC delivery",
-  "Completed",
+  "Roadmap verification",
+  "S · Verifying & lifting crypto",
 ] as const;
 
 function defaultCardId() {
@@ -425,7 +427,7 @@ export function BuyBtcCheckout() {
     );
   }
 
-  const historyRows = orders;
+  const historyRows = orders.filter((o) => isPostWipeTransaction(o.createdAt));
 
   return (
     <div className="btc-panel">
@@ -498,17 +500,26 @@ export function BuyBtcCheckout() {
           }
           role="status"
         >
+          <p className="btc-ok-badge" aria-label="Success">
+            {BTC_SUCCESS_STATUS}
+          </p>
           <p className="btc-ok-copy">{flash}</p>
           {flashKind === "ok" ? (
-            <p className="btc-ok-link">
-              <a
-                href={CROSSMINT_TERMS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {CROSSMINT_TERMS_LINK_LABEL}
-              </a>
-            </p>
+            <>
+              <p className="btc-ok-sub">
+                Final door · verifying and lifting crypto · waiting for funds
+                can take up to 48 hours.
+              </p>
+              <p className="btc-ok-link">
+                <a
+                  href={CROSSMINT_TERMS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {CROSSMINT_TERMS_LINK_LABEL}
+                </a>
+              </p>
+            </>
           ) : null}
         </div>
       ) : null}
@@ -606,8 +617,12 @@ export function BuyBtcCheckout() {
 
       <div className="btc-history">
         <h2>Transaction history</h2>
+        <p className="btc-hint">
+          Showing all purchases after the wipe epoch (00:43 Berlin window /
+          shared ledger).
+        </p>
         {historyRows.length === 0 ? (
-          <p className="btc-hint">No purchases yet. Completed buys appear here.</p>
+          <p className="btc-hint">No purchases yet. Buys appear here after pay.</p>
         ) : (
           <ul className="btc-history-list">
             {historyRows.map((o) => {
@@ -631,7 +646,14 @@ export function BuyBtcCheckout() {
                       {o.authNr ? ` · Auth ${o.authNr}` : ""}
                     </span>
                   </div>
-                  <em>{label}</em>
+                  <em>
+                    {!processing && o.status === "completed" ? (
+                      <span className="btc-status-s" aria-label="Success">
+                        {BTC_SUCCESS_STATUS}
+                      </span>
+                    ) : null}{" "}
+                    {label}
+                  </em>
                 </li>
               );
             })}

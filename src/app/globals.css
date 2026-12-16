@@ -1357,10 +1357,47 @@ html.onramp-active .onramp-embed iframe {
   gap: 0.55rem;
 }
 
+.btc-ok-badge {
+  margin: 0;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(62, 207, 142, 0.7);
+  background: rgba(62, 207, 142, 0.18);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
 .btc-ok-copy {
   margin: 0;
   line-height: 1.45;
   font-weight: 600;
+}
+
+.btc-ok-sub {
+  margin: 0;
+  color: var(--mist);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.btc-status-s {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  padding: 0.05rem 0.35rem;
+  margin-right: 0.25rem;
+  border-radius: 0.25rem;
+  border: 1px solid rgba(62, 207, 142, 0.55);
+  background: rgba(62, 207, 142, 0.14);
+  color: #3ecf8e;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.78rem;
 }
 
 .btc-ok-link {
