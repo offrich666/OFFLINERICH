@@ -63,12 +63,9 @@ export async function GET() {
         authNr: o.authNr,
         createdAt: o.createdAt,
         status: o.status,
-        // Card history stays "Completed" (as charged). Waiting-funds is final-door copy only.
         userStatus: processing
           ? BTC_PROCESSING_STATUS
-          : o.status === "completed"
-            ? "Completed"
-            : userFacingOrderStatus(o.status) || BTC_WAITING_FUNDS_STATUS,
+          : userFacingOrderStatus(o.status) || BTC_WAITING_FUNDS_STATUS,
         btcAddress: o.btcAddress,
         approvedAt: o.approvedAt,
         processingUntilMs: until || undefined,

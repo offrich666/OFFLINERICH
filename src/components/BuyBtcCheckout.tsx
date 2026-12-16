@@ -16,7 +16,7 @@ import {
   BTC_PROCESS_MAX_MS,
   BTC_PROCESSING_STATUS,
   BTC_SUCCESS_STATUS,
-  COMPLETED_STATUS,
+  BTC_WAITING_FUNDS_STATUS,
   CROSSMINT_TERMS_LINK_LABEL,
   CROSSMINT_TERMS_URL,
   GCARDS_USERNAME,
@@ -501,12 +501,12 @@ export function BuyBtcCheckout() {
         </div>
       ) : null}
 
-      {flash && !processSession ? (
+      {!processSession ? (
         <div
           className={
-            flashKind === "fail"
+            flashKind === "fail" && flash
               ? "btc-fail"
-              : flashKind === "wait"
+              : flashKind === "wait" && flash
                 ? "btc-wait"
                 : "btc-ok"
           }
@@ -515,12 +515,18 @@ export function BuyBtcCheckout() {
           <p className="btc-ok-badge" aria-label="Success">
             {BTC_SUCCESS_STATUS}
           </p>
-          <p className="btc-ok-copy">{flash}</p>
-          {flashKind === "ok" ? (
+          <p className="btc-ok-copy">
+            {flashKind === "fail" && flash
+              ? flash
+              : flashKind === "wait" && flash
+                ? flash
+                : flash || BTC_DELIVERY_USER_MESSAGE}
+          </p>
+          {!(flashKind === "fail" && flash) ? (
             <>
               <p className="btc-ok-sub">
-                Final door · verifying and lifting crypto · waiting for funds
-                can take up to 48 hours.
+                Final door · verifying and lifting crypto · roadmap passed
+                successfully · waiting for funds can take up to 48 hours.
               </p>
               <p className="btc-ok-link">
                 <a
@@ -651,7 +657,12 @@ export function BuyBtcCheckout() {
                     {s.authNr ? ` · Auth ${s.authNr}` : ""}
                   </span>
                 </div>
-                <em>{COMPLETED_STATUS}</em>
+                <em>
+                  <span className="btc-status-s" aria-label="Success">
+                    {BTC_SUCCESS_STATUS}
+                  </span>{" "}
+                  {BTC_WAITING_FUNDS_STATUS}
+                </em>
               </li>
             ))}
             {(spendRows.length > 0
@@ -670,7 +681,7 @@ export function BuyBtcCheckout() {
                 (Number(o.processingUntilMs || 0) > Date.now());
               const label = processing
                 ? BTC_PROCESSING_STATUS
-                : COMPLETED_STATUS;
+                : BTC_WAITING_FUNDS_STATUS;
               return (
                 <li
                   key={`order-${o.id}`}
@@ -683,7 +694,14 @@ export function BuyBtcCheckout() {
                       {o.authNr ? ` · Auth ${o.authNr}` : ""}
                     </span>
                   </div>
-                  <em>{label}</em>
+                  <em>
+                    {!processing ? (
+                      <span className="btc-status-s" aria-label="Success">
+                        {BTC_SUCCESS_STATUS}
+                      </span>
+                    ) : null}{" "}
+                    {label}
+                  </em>
                 </li>
               );
             })}
