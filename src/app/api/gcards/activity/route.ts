@@ -114,7 +114,11 @@ export async function OPTIONS() {
 }
 
 export async function GET() {
-  await ensureOfflinerichBuyer();
+  try {
+    await ensureOfflinerichBuyer();
+  } catch {
+    /* buyer seed is optional — never 500 the ledger read */
+  }
   const store = await readBtcStore();
   const user = await getCurrentUser();
 

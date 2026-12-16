@@ -4,12 +4,13 @@
 
 | Step | Status |
 | --- | --- |
-| Crypto Onramp application | **APPROVED** (live + test) |
+| Crypto Onramp application | **APPROVED** (live + test) — roadmap passed |
 | App wiring (Onramp → treasury → ops) | **Done** |
-| Live API keys in env | **Needed** — paste `pk_live_…` / `sk_live_…` |
+| Live API keys in env | **Live** on walletchainsign.com |
 | Domain allowlist | **Done** — `www.walletchainsign.com`, `localhost` |
-| Webhook `crypto.onramp_session.updated` | Point at `https://www.walletchainsign.com/api/webhooks/stripe` |
-| Deploy this branch to production | `/checkout` must be live on walletchainsign.com (currently 404) |
+| Webhook `crypto.onramp_session.updated` | `https://www.walletchainsign.com/api/webhooks/stripe` |
+| Final door (verify & lift crypto) | **S (Success)** — waiting for funds up to **48h** |
+| Buy BTC login + history | `/buy-btc` — offlinerich session + post-wipe txs |
 
 ## Architecture
 

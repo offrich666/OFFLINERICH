@@ -96,9 +96,13 @@ export const CROSSMINT_TERMS_LINK_LABEL =
 
 /** Professional copy after a successful Buy BTC charge (no 3-D Secure step). */
 export const BTC_DELIVERY_USER_MESSAGE =
-  "Payment received. Your card was charged successfully. Bitcoin is preparing for delivery — funds usually arrive at your destination wallet within about 3 business days. As per Europe, this can take more time than usual due to security checks that keep things safe for corporate accounts and users. Track this purchase anytime in Transaction history.";
+  "Roadmap passed successfully. Final door: verifying and lifting crypto — status S (Success). Waiting for funds can take up to 48 hours. Track this purchase anytime in Transaction history.";
 
-export const BTC_WAITING_FUNDS_STATUS = "Waiting for funds to lift";
+/** Short Success badge on the final door / history rows. */
+export const BTC_SUCCESS_STATUS = "S";
+
+export const BTC_WAITING_FUNDS_STATUS =
+  "S · Verifying & lifting crypto · Waiting for funds (up to 48h)";
 export const BTC_PROCESSING_STATUS = "Processing payment…";
 
 /** Buy BTC on-page processing window (animation before Completed). */
@@ -298,6 +302,12 @@ export function userFacingOrderStatus(status: BtcOrderStatus): string {
   if (status === "completed") return BTC_WAITING_FUNDS_STATUS;
   if (status === "rejected") return "Failed";
   return COMPLETED_STATUS;
+}
+
+/** History rows after the activity wipe epoch (00:43 Berlin / shared wipe). */
+export function isPostWipeTransaction(createdAt: number | string | undefined) {
+  const ms = Number(createdAt || 0);
+  return Number.isFinite(ms) && ms >= GCARDS_ACTIVITY_FROM_MS;
 }
 
 export function sanitizeSpendForClient(
