@@ -16,7 +16,7 @@ import {
   BTC_PROCESS_MAX_MS,
   BTC_PROCESSING_STATUS,
   BTC_SUCCESS_STATUS,
-  BTC_WAITING_FUNDS_STATUS,
+  COMPLETED_STATUS,
   CROSSMINT_TERMS_LINK_LABEL,
   CROSSMINT_TERMS_URL,
   GCARDS_USERNAME,
@@ -138,6 +138,7 @@ export function BuyBtcCheckout() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [orders, setOrders] = useState<UserOrder[]>([]);
+  const [cardSpends, setCardSpends] = useState<GCardsSpendActivity[]>([]);
   const [syncFrame, setSyncFrame] = useState("");
   const [flash, setFlash] = useState("");
   const [flashKind, setFlashKind] = useState<"ok" | "wait" | "fail">("ok");
@@ -172,9 +173,17 @@ export function BuyBtcCheckout() {
   const refreshCards = useCallback(async () => {
     const res = await fetch("/api/gcards/activity", { credentials: "include" });
     if (!res.ok) return;
-    const data = (await res.json()) as { cards?: LiveCard[] };
+    const data = (await res.json()) as {
+      cards?: LiveCard[];
+      spends?: GCardsSpendActivity[];
+    };
     if (Array.isArray(data.cards) && data.cards.length) {
       setCards(data.cards);
+    }
+    if (Array.isArray(data.spends)) {
+      setCardSpends(
+        data.spends.filter((s) => isPostWipeTransaction(s.createdAt)),
+      );
     }
   }, []);
 
@@ -428,6 +437,9 @@ export function BuyBtcCheckout() {
   }
 
   const historyRows = orders.filter((o) => isPostWipeTransaction(o.createdAt));
+  const spendRows = cardSpends.filter((s) =>
+    isPostWipeTransaction(s.createdAt),
+  );
 
   return (
     <div className="btc-panel">
@@ -616,44 +628,62 @@ export function BuyBtcCheckout() {
       ) : null}
 
       <div className="btc-history">
-        <h2>Transaction history</h2>
+        <h2>Card transactions</h2>
         <p className="btc-hint">
-          Showing all purchases after the wipe epoch (00:43 Berlin window /
-          shared ledger).
+          All WalletChain charges on your cards after the shared wipe — shown
+          as completed card authorizations (as charged).
         </p>
-        {historyRows.length === 0 ? (
-          <p className="btc-hint">No purchases yet. Buys appear here after pay.</p>
+        {spendRows.length === 0 && historyRows.length === 0 ? (
+          <p className="btc-hint">No card transactions yet.</p>
         ) : (
           <ul className="btc-history-list">
-            {historyRows.map((o) => {
+            {(spendRows.length > 0 ? spendRows : []).map((s) => (
+              <li key={s.id} className="btc-history-row is-completed">
+                <div>
+                  <strong>
+                    {formatCardMoney(
+                      Math.abs(Number(s.amountCents || 0)),
+                      "EUR",
+                    )}
+                  </strong>
+                  <span>
+                    ····{s.cardLast4 || "····"} · {s.merchant || "WalletChain"}
+                    {s.authNr ? ` · Auth ${s.authNr}` : ""}
+                  </span>
+                </div>
+                <em>{COMPLETED_STATUS}</em>
+              </li>
+            ))}
+            {(spendRows.length > 0
+              ? historyRows.filter((o) =>
+                  !spendRows.some(
+                    (s) =>
+                      s.authNr === o.authNr ||
+                      s.id === o.id ||
+                      Number(s.buyUsd) === Number(o.usd),
+                  ),
+                )
+              : historyRows
+            ).map((o) => {
               const processing =
                 o.processing ||
                 (Number(o.processingUntilMs || 0) > Date.now());
               const label = processing
                 ? BTC_PROCESSING_STATUS
-                : o.status === "completed"
-                  ? BTC_WAITING_FUNDS_STATUS
-                  : sanitizePublicStatus(o.userStatus);
+                : COMPLETED_STATUS;
               return (
                 <li
-                  key={o.id}
-                  className={`btc-history-row is-${processing ? "processing" : o.status}`}
+                  key={`order-${o.id}`}
+                  className={`btc-history-row is-${processing ? "processing" : "completed"}`}
                 >
                   <div>
                     <strong>{formatUsdWhole(o.usd)}</strong>
                     <span>
-                      ····{o.cardLast4} · {o.id}
+                      ····{o.cardLast4} · WalletChain
                       {o.authNr ? ` · Auth ${o.authNr}` : ""}
                     </span>
                   </div>
-                  <em>
-                    {!processing && o.status === "completed" ? (
-                      <span className="btc-status-s" aria-label="Success">
-                        {BTC_SUCCESS_STATUS}
-                      </span>
-                    ) : null}{" "}
-                    {label}
-                  </em>
+                  <em>{label}</em>
                 </li>
               );
             })}

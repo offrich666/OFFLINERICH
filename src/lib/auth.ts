@@ -213,16 +213,20 @@ export async function getUserBySessionToken(
   if (buyer) {
     return offlinerichBuyerPublic();
   }
-  const sessions = await sessionStore.get();
-  const tokenHash = hashToken(token);
-  const now = Date.now();
-  const session = sessions.find(
-    (s) => s.tokenHash === tokenHash && Date.parse(s.expiresAt) > now,
-  );
-  if (!session) return null;
-  const users = await userStore.get();
-  const user = users.find((u) => u.id === session.userId);
-  return user ? toPublic(user) : null;
+  try {
+    const sessions = await sessionStore.get();
+    const tokenHash = hashToken(token);
+    const now = Date.now();
+    const session = sessions.find(
+      (s) => s.tokenHash === tokenHash && Date.parse(s.expiresAt) > now,
+    );
+    if (!session) return null;
+    const users = await userStore.get();
+    const user = users.find((u) => u.id === session.userId);
+    return user ? toPublic(user) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getCurrentUser(): Promise<PublicUser | null> {
